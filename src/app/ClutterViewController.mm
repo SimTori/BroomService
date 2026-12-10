@@ -313,18 +313,20 @@ NSString* number(uint64_t n) {
     uint64_t total = 0;
     NSMutableString* details = [NSMutableString string];
     NSMutableArray<NSURL*>* urls = [NSMutableArray array];
+    NSMutableDictionary<NSString*, NSNumber*>* sizes = [NSMutableDictionary dictionary];
     for (ReviewItem* i in items) {
         total += i.bytes;
+        sizes[i.path] = @(i.bytes);
         [urls addObject:[NSURL fileURLWithPath:i.path]];
         if (details.length < 200000) [details appendFormat:@"%@  %@\n", CUBytes(i.bytes), tildePath(i.path)];
     }
-    NSString* msg = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 되돌릴 수 있습니다.%@",
+    NSString* msg = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.%@",
                                                (unsigned long)items.count, CUBytes(total), extraWarning];
     if (!CUConfirm(self.view.window, @"선택한 항목을 휴지통으로 옮길까요?", msg, @"휴지통으로 이동", details)) return;
 
     [_panel setBusy:YES message:@"휴지통으로 옮기는 중…"];
     __weak ClutterViewController* weakSelf = self;
-    CURecycle(urls, ^(NSArray<NSURL*>* trashed, NSError* error) {
+    CURecycle(urls, @"정리함", sizes, ^(NSArray<NSURL*>* trashed, NSError* error) {
       ClutterViewController* s = weakSelf;
       if (!s) return;
       std::set<std::string> gone;

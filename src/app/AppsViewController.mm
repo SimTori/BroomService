@@ -751,44 +751,49 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     uint64_t total = 0;
     NSMutableString* details = [NSMutableString string];
     NSMutableArray<NSURL*>* urls = [NSMutableArray array];
+    NSMutableDictionary<NSString*, NSNumber*>* sizes = [NSMutableDictionary dictionary];
     for (const auto& a : apps) {
         total += a.sizeBytes;
+        sizes[CUStr(a.path)] = @(a.sizeBytes);
         [details appendFormat:@"%@  %@\n", CUBytes(a.sizeBytes), CUStr(a.path)];
         [urls addObject:[NSURL fileURLWithPath:CUStr(a.path)]];
     }
     for (const auto& r : related) {
         total += r.sizeBytes;
+        sizes[CUStr(r.path)] = @(r.sizeBytes);
         [details appendFormat:@"%@  %@\n", CUBytes(r.sizeBytes), CUStr(r.path)];
         [urls addObject:[NSURL fileURLWithPath:CUStr(r.path)]];
     }
     NSString* message = [NSString stringWithFormat:@"앱 %zu개와 관련 파일 %zu개(총 %@)를 휴지통으로 옮깁니다.\n"
-                                                    @"휴지통을 비우기 전까지는 되돌릴 수 있습니다.",
+                                                    @"휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.",
                                                    apps.size(), related.size(), CUBytes(total)];
     if (!CUConfirm(self.view.window, @"선택한 앱을 제거할까요?", message, @"휴지통으로 이동", details)) return;
-    [self recycle:urls total:total];
+    [self recycle:urls sizes:sizes];
 }
 
 - (void)trashSelectedLeftovers {
     NSMutableArray<NSURL*>* urls = [NSMutableArray array];
+    NSMutableDictionary<NSString*, NSNumber*>* sizes = [NSMutableDictionary dictionary];
     NSMutableString* details = [NSMutableString string];
     uint64_t total = 0;
     for (size_t i = 0; i < _leftovers.size(); ++i) {
         if (!_leftoverChecked[i]) continue;
         const auto& l = _leftovers[i];
         total += l.sizeBytes;
+        sizes[CUStr(l.path)] = @(l.sizeBytes);
         [urls addObject:[NSURL fileURLWithPath:CUStr(l.path)]];
         [details appendFormat:@"%@  %@\n", CUBytes(l.sizeBytes), CUStr(l.path)];
     }
     NSString* message = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다.", (unsigned long)urls.count,
                                                    CUBytes(total)];
     if (!CUConfirm(self.view.window, @"찌꺼기 파일을 정리할까요?", message, @"휴지통으로 이동", details)) return;
-    [self recycle:urls total:total];
+    [self recycle:urls sizes:sizes];
 }
 
-- (void)recycle:(NSArray<NSURL*>*)urls total:(uint64_t)total {
+- (void)recycle:(NSArray<NSURL*>*)urls sizes:(NSDictionary<NSString*, NSNumber*>*)sizes {
     [self setBusy:YES status:@"휴지통으로 옮기는 중…"];
     __weak AppsViewController* weakSelf = self;
-    CURecycle(urls, ^(NSArray<NSURL*>* trashed, NSError* error) {
+    CURecycle(urls, @"앱 정리", sizes, ^(NSArray<NSURL*>* trashed, NSError* error) {
       AppsViewController* s = weakSelf;
       if (!s) return;
       std::unordered_set<std::string> gone;
@@ -802,7 +807,6 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
                                             @"(앱 메뉴 › 권한 확인…에서 BroomService이 쓰는 권한을 볼 수 있습니다.)",
                                             error.localizedDescription]);
       }
-      (void)total;
     });
 }
 

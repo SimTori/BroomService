@@ -3,6 +3,7 @@
 #import "AppsViewController.h"
 #import "ClutterViewController.h"
 #import "DiskViewController.h"
+#import "HistoryViewController.h"
 #import "MemoryViewController.h"
 #import "PerformanceViewController.h"
 #import "UIHelpers.h"
@@ -25,6 +26,7 @@
         @[ @"디스크 용량", @"chart.pie", @"폴더별 용량 시각화" ],
         @[ @"성능", @"gauge.with.dots.needle.67percent", @"유지보수 · 로그인 · 백그라운드 항목" ],
         @[ @"메모리", @"memorychip", @"RAM 사용량 · 최적화" ],
+        @[ @"정리 기록", @"clock.arrow.circlepath", @"휴지통으로 옮긴 항목 · 되돌리기" ],
     ];
 
     NSVisualEffectView* root = [NSVisualEffectView new];
@@ -177,7 +179,8 @@
 
     if ((self = [super initWithWindow:window])) {
         _pages = @[ [AppsViewController new], [ClutterViewController new], [DiskViewController new],
-                    [PerformanceViewController new], [MemoryViewController new] ];
+                    [PerformanceViewController new], [MemoryViewController new],
+                    [HistoryViewController new] ];
 
         SidebarViewController* sidebar = [SidebarViewController new];
         _content = [ContentContainerController new];

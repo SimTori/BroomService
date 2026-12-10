@@ -232,6 +232,11 @@
     [self reloadData];
 }
 
+- (void)setHidesScanButton:(BOOL)hides {
+    _hidesScanButton = hides;
+    _scanButton.hidden = hides;
+}
+
 - (void)setHasScanned:(BOOL)hasScanned {
     _hasScanned = hasScanned;
     if (!_scanning) _scanButton.title = hasScanned ? @"다시 스캔" : @"스캔";

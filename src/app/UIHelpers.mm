@@ -1,5 +1,7 @@
 #import "UIHelpers.h"
 
+#import "CleanupHistory.h"
+
 #include <ctime>
 
 #include "Util.hpp"
@@ -83,7 +85,8 @@ NSView* CUSpacer(void) {
     return v;
 }
 
-void CURecycle(NSArray<NSURL*>* urls, void (^completion)(NSArray<NSURL*>*, NSError*)) {
+void CURecycle(NSArray<NSURL*>* urls, NSString* source, NSDictionary<NSString*, NSNumber*>* sizes,
+               void (^completion)(NSArray<NSURL*>*, NSError*)) {
     if (urls.count == 0) {
         completion(@[], nil);
         return;
@@ -92,6 +95,7 @@ void CURecycle(NSArray<NSURL*>* urls, void (^completion)(NSArray<NSURL*>*, NSErr
                            completionHandler:^(NSDictionary<NSURL*, NSURL*>* newURLs, NSError* error) {
                              NSArray<NSURL*>* trashed = newURLs.allKeys ?: @[];
                              dispatch_async(dispatch_get_main_queue(), ^{
+                               [CUHistory.shared recordSource:source moved:newURLs sizes:sizes];
                                completion(trashed, error);
                              });
                            }];

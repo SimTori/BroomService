@@ -49,6 +49,7 @@
 @property (nonatomic) BOOL scanning;   // YES면 스캔 버튼이 "중지"로 바뀐다
 @property (nonatomic) BOOL hasScanned;
 @property (nonatomic, copy) NSString* status;
+@property (nonatomic) BOOL hidesScanButton;  // 스캔이 필요 없는 페이지 (정리 기록)
 
 @property (nonatomic, copy) void (^onScan)(void);
 @property (nonatomic, copy) void (^onStop)(void);

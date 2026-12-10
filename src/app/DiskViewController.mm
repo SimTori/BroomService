@@ -466,12 +466,12 @@
     auto* node = (broomservice::DiskNode*)[item.representedObject pointerValue];
     if (!node->parent) return;
     NSString* path = CUStr(node->path());
-    NSString* msg = [NSString stringWithFormat:@"%@\n\n%@를 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 되돌릴 수 있습니다.",
+    NSString* msg = [NSString stringWithFormat:@"%@\n\n%@를 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.",
                                               path, CUBytes(node->size)];
     if (!CUConfirm(self.view.window, @"휴지통으로 옮길까요?", msg, @"휴지통으로 이동", nil)) return;
 
     __weak DiskViewController* weakSelf = self;
-    CURecycle(@[ [NSURL fileURLWithPath:path] ], ^(NSArray<NSURL*>* trashed, NSError* error) {
+    CURecycle(@[ [NSURL fileURLWithPath:path] ], @"디스크 용량", @{path : @(node->size)}, ^(NSArray<NSURL*>* trashed, NSError* error) {
       DiskViewController* s = weakSelf;
       if (!s) return;
       if (trashed.count == 0) {
