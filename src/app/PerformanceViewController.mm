@@ -99,9 +99,9 @@ BOOL appRunning(NSString* bundleId) {
 }
 
 - (void)loadView {
-    _panel = [[ReviewPanel alloc] initWithTitle:@"성능"
-                                           hint:@"유지보수 작업, 로그인할 때 열리는 앱, 백그라운드에서 도는 항목을 확인하고 관리합니다."
-                                       idleText:@"스캔 버튼을 눌러 유지보수 작업과 시작 항목을 확인하세요."];
+    _panel = [[ReviewPanel alloc] initWithTitle:L(@"성능")
+                                           hint:L(@"유지보수 작업, 로그인할 때 열리는 앱, 백그라운드에서 도는 항목을 확인하고 관리합니다.")
+                                       idleText:L(@"스캔 버튼을 눌러 유지보수 작업과 시작 항목을 확인하세요.")];
     __weak PerformanceViewController* weakSelf = self;
     _panel.onScan = ^{
       PerformanceViewController* s = weakSelf;
@@ -134,23 +134,23 @@ BOOL appRunning(NSString* bundleId) {
         t.color = color;
         t.script = script;
         t.admin = admin;
-        t.note = admin ? @"관리자 암호 필요" : @"";
+        t.note = admin ? L(@"관리자 암호 필요") : @"";
         [tasks addObject:t];
         return t;
     };
 
     uint64_t purgeable = broomservice::purgeableBytes();
     int snapshots = broomservice::localSnapshotCount();
-    MaintenanceTask* space = add(@"purgeable", @"정리 가능한 공간 비우기",
-                                 @"로컬 Time Machine 스냅숏 등 시스템이 붙잡고 있는 \"정리 가능한\" 공간을 지금 비웁니다.",
+    MaintenanceTask* space = add(@"purgeable", L(@"정리 가능한 공간 비우기"),
+                                 L(@"로컬 Time Machine 스냅숏 등 시스템이 붙잡고 있는 \"정리 가능한\" 공간을 지금 비웁니다."),
                                  @"internaldrive.fill", NSColor.systemGrayColor,
                                  @"/usr/bin/tmutil thinlocalsnapshots / 999999999999 4", YES);
     NSMutableArray* parts = [NSMutableArray array];
-    if (purgeable) [parts addObject:[NSString stringWithFormat:@"현재 %@", CUBytes(purgeable)]];
-    if (snapshots > 0) [parts addObject:[NSString stringWithFormat:@"스냅숏 %d개", snapshots]];
+    if (purgeable) [parts addObject:[NSString stringWithFormat:L(@"현재 %@"), CUBytes(purgeable)]];
+    if (snapshots > 0) [parts addObject:[NSString stringWithFormat:L(@"스냅숏 %d개"), snapshots]];
     if (parts.count) space.note = [parts componentsJoinedByString:@" · "];
 
-    add(@"dns", @"DNS 캐시 비우기", @"웹사이트가 열리지 않거나 예전 주소로 연결될 때 도움이 됩니다.", @"network",
+    add(@"dns", L(@"DNS 캐시 비우기"), L(@"웹사이트가 열리지 않거나 예전 주소로 연결될 때 도움이 됩니다."), @"network",
         NSColor.systemBlueColor, @"/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder", YES);
 
     auto mail = broomservice::mailEnvelopeIndexes();
@@ -159,31 +159,31 @@ BOOL appRunning(NSString* bundleId) {
         for (const auto& p : mail) [cmds addObject:[NSString stringWithFormat:@"/usr/bin/sqlite3 %@ vacuum", shq(CUStr(p))]];
         uint64_t size = 0;
         for (const auto& p : mail) size += broomservice::allocatedSize(p, nullptr);
-        add(@"mail", @"Mail 앱 반응성 향상",
-            @"Mail 메시지 색인 데이터베이스를 압축·재정리해 검색과 목록 표시를 빠르게 합니다. Mail 앱이 닫혀 있어야 합니다.",
+        add(@"mail", L(@"Mail 앱 반응성 향상"),
+            L(@"Mail 메시지 색인 데이터베이스를 압축·재정리해 검색과 목록 표시를 빠르게 합니다. Mail 앱이 닫혀 있어야 합니다."),
             @"envelope.fill", NSColor.systemCyanColor, [cmds componentsJoinedByString:@" && "], NO)
-            .note = [NSString stringWithFormat:@"색인 %@", CUBytes(size)];
+            .note = [NSString stringWithFormat:L(@"색인 %@"), CUBytes(size)];
     }
 
-    add(@"spotlight", @"Spotlight 색인 재구성",
-        @"검색 결과가 이상하거나 빠질 때 사용합니다. 재구성하는 동안(수십 분) CPU 사용량이 늘어납니다.", @"magnifyingglass",
+    add(@"spotlight", L(@"Spotlight 색인 재구성"),
+        L(@"검색 결과가 이상하거나 빠질 때 사용합니다. 재구성하는 동안(수십 분) CPU 사용량이 늘어납니다."), @"magnifyingglass",
         NSColor.systemPurpleColor, @"/usr/bin/mdutil -E /", YES);
 
-    add(@"launchservices", @"Launch Services 재구축",
-        @"\"다음으로 열기\" 메뉴에 같은 앱이 여러 번 나오거나 파일이 엉뚱한 앱으로 열릴 때 바로잡습니다.",
+    add(@"launchservices", L(@"Launch Services 재구축"),
+        L(@"\"다음으로 열기\" 메뉴에 같은 앱이 여러 번 나오거나 파일이 엉뚱한 앱으로 열릴 때 바로잡습니다."),
         @"square.stack.3d.up.fill", NSColor.systemIndigoColor,
         @"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister "
         @"-kill -r -domain local -domain system -domain user",
         NO);
 
-    add(@"fonts", @"글꼴 캐시 정리", @"글꼴이 깨지거나 잘못 표시될 때 사용자 글꼴 캐시를 지웁니다. 로그아웃 후 다시 만들어집니다.",
+    add(@"fonts", L(@"글꼴 캐시 정리"), L(@"글꼴이 깨지거나 잘못 표시될 때 사용자 글꼴 캐시를 지웁니다. 로그아웃 후 다시 만들어집니다."),
         @"textformat", NSColor.systemPinkColor, @"/usr/bin/atsutil databases -removeUser", NO);
 
-    MaintenanceTask* purge = add(@"memory", @"메모리 캐시 비우기 (purge)",
-                                 @"디스크 캐시를 모두 비웁니다. 실행되는 몇 초 동안 시스템이 멈칫하거나 재생 중인 소리가 튈 수 있습니다.",
+    MaintenanceTask* purge = add(@"memory", L(@"메모리 캐시 비우기 (purge)"),
+                                 L(@"디스크 캐시를 모두 비웁니다. 실행되는 몇 초 동안 시스템이 멈칫하거나 재생 중인 소리가 튈 수 있습니다."),
                                  @"memorychip", NSColor.systemGreenColor, @"/usr/sbin/purge", YES);
     if (broomservice::isAudioPlaying()) {
-        purge.note = @"지금 오디오 재생 중";
+        purge.note = L(@"지금 오디오 재생 중");
     }
     return tasks;
 }
@@ -234,7 +234,7 @@ BOOL appRunning(NSString* bundleId) {
     auto cancel = std::make_shared<std::atomic<bool>>(false);
     _cancel = cancel;
     _panel.scanning = YES;
-    _panel.status = @"시스템 상태와 시작 항목을 확인하는 중…";
+    _panel.status = L(@"시스템 상태와 시작 항목을 확인하는 중…");
     __weak PerformanceViewController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       auto launch = std::make_shared<std::vector<broomservice::LaunchItem>>(broomservice::scanLaunchItems());
@@ -248,7 +248,7 @@ BOOL appRunning(NSString* bundleId) {
         s->_panel.hasScanned = YES;
         s->_panel.scanning = NO;
         [s rebuild];
-        s->_panel.status = [NSString stringWithFormat:@"유지보수 작업 %lu개 · 백그라운드 항목 %zu개", (unsigned long)s->_tasks.count,
+        s->_panel.status = [NSString stringWithFormat:L(@"유지보수 작업 %lu개 · 백그라운드 항목 %zu개"), (unsigned long)s->_tasks.count,
                                                       s->_launchItems.size()];
       });
     });
@@ -260,7 +260,7 @@ BOOL appRunning(NSString* bundleId) {
     _cancel.reset();
     [_loginTask terminate];
     _panel.scanning = NO;
-    _panel.status = @"스캔을 중지했습니다.";
+    _panel.status = L(@"스캔을 중지했습니다.");
     [self rebuild];
 }
 
@@ -277,7 +277,7 @@ BOOL appRunning(NSString* bundleId) {
       if (CUAutomationUsable())
           login = [PerformanceViewController runLoginItemsTask:task error:&loginError];
       else
-          loginError = CUPermissionGetChoice(CUPermissionAutomation) == CUPermissionExclude ? @"사용 안 함" : @"권한 없음";
+          loginError = CUPermissionGetChoice(CUPermissionAutomation) == CUPermissionExclude ? L(@"사용 안 함") : L(@"권한 없음");
       dispatch_async(dispatch_get_main_queue(), ^{
         PerformanceViewController* s = weakSelf;
         if (!s) return;
@@ -306,12 +306,12 @@ BOOL appRunning(NSString* bundleId) {
     // 유지보수
     ReviewCategory* maint = [ReviewCategory new];
     maint.tag = kMaintenance;
-    maint.name = @"유지보수 작업";
-    maint.nameColumnTitle = @"작업";
+    maint.name = L(@"유지보수 작업");
+    maint.nameColumnTitle = L(@"작업");
     maint.column1Title = @"";
-    maint.column2Title = @"현재 상태";
-    maint.info = @"실행할 작업을 직접 고르세요. 관리자 권한이 필요한 작업은 한 번의 암호 입력으로 함께 실행됩니다.";
-    maint.primaryAction = @"선택한 작업 실행";
+    maint.column2Title = L(@"현재 상태");
+    maint.info = L(@"실행할 작업을 직접 고르세요. 관리자 권한이 필요한 작업은 한 번의 암호 입력으로 함께 실행됩니다.");
+    maint.primaryAction = L(@"선택한 작업 실행");
     NSMutableArray<ReviewItem*>* items = [NSMutableArray array];
     for (MaintenanceTask* t in _tasks) {
         ReviewItem* i = [ReviewItem new];
@@ -319,7 +319,7 @@ BOOL appRunning(NSString* bundleId) {
         i.subtitle = t.detail;
         i.icon = CUBadgeIcon(t.symbol, t.color, 30);
         i.column2 = t.note;
-        i.column2Color = [t.key isEqualToString:@"memory"] && [t.note hasPrefix:@"지금"] ? NSColor.systemOrangeColor : nil;
+        i.column2Color = [t.key isEqualToString:@"memory"] && [t.note isEqualToString:L(@"지금 오디오 재생 중")] ? NSColor.systemOrangeColor : nil;
         i.checkable = t.script.length > 0;
         i.payload = t;
         i.checked = [previouslyChecked containsObject:[@"0:" stringByAppendingString:t.title]];
@@ -330,20 +330,20 @@ BOOL appRunning(NSString* bundleId) {
     // 로그인 항목
     ReviewCategory* login = [ReviewCategory new];
     login.tag = kLoginItems;
-    login.name = @"로그인 항목";
-    login.nameColumnTitle = @"앱";
+    login.name = L(@"로그인 항목");
+    login.nameColumnTitle = L(@"앱");
     login.column1Title = @"";
     login.column2Title = @"";
-    login.info = _loginLoading ? @"로그인 항목을 읽는 중입니다. 처음이라면 \"System Events 제어\" 허용 창에서 허용을 눌러 주세요."
-                 : [_loginError isEqualToString:@"사용 안 함"]
-                     ? @"System Events 제어를 \"사용 안 함\"으로 정해 로그인 항목을 읽지 않았습니다. 아래 \"권한 설정\"에서 바꿀 수 있습니다."
+    login.info = _loginLoading ? L(@"로그인 항목을 읽는 중입니다. 처음이라면 \"System Events 제어\" 허용 창에서 허용을 눌러 주세요.")
+                 : [_loginError isEqualToString:L(@"사용 안 함")]
+                     ? L(@"System Events 제어를 \"사용 안 함\"으로 정해 로그인 항목을 읽지 않았습니다. 아래 \"권한 설정\"에서 바꿀 수 있습니다.")
                  : _loginError
-                     ? @"System Events 제어 권한이 없어 로그인 항목을 읽지 못했습니다. 아래 \"권한 설정\"에서 확인할 수 있습니다."
-                     : @"로그인할 때 자동으로 열리는 앱입니다. 제거해도 앱은 지워지지 않습니다. 앱이 직접 등록한 항목은 시스템 설정에서 관리합니다.";
+                     ? L(@"System Events 제어 권한이 없어 로그인 항목을 읽지 못했습니다. 아래 \"권한 설정\"에서 확인할 수 있습니다.")
+                     : L(@"로그인할 때 자동으로 열리는 앱입니다. 제거해도 앱은 지워지지 않습니다. 앱이 직접 등록한 항목은 시스템 설정에서 관리합니다.");
     login.loading = _loginLoading;
-    login.primaryAction = @"로그인 항목에서 제거";
-    login.secondaryAction = _loginError ? @"권한 설정" : @"시스템 설정 열기";
-    login.emptyText = _loginLoading ? @"확인 중…" : _loginError ? @"로그인 항목을 읽지 않았습니다." : @"로그인 항목이 없습니다.";
+    login.primaryAction = L(@"로그인 항목에서 제거");
+    login.secondaryAction = _loginError ? L(@"권한 설정") : L(@"시스템 설정 열기");
+    login.emptyText = _loginLoading ? L(@"확인 중…") : _loginError ? L(@"로그인 항목을 읽지 않았습니다.") : L(@"로그인 항목이 없습니다.");
     items = [NSMutableArray array];
     for (LoginItem* li in _loginItems) {
         ReviewItem* i = [ReviewItem new];
@@ -351,7 +351,7 @@ BOOL appRunning(NSString* bundleId) {
         i.path = li.path;
         i.subtitle = li.path;
         i.icon = [NSWorkspace.sharedWorkspace iconForFile:li.path];
-        i.column2 = li.hidden ? @"숨김으로 열기" : @"";
+        i.column2 = li.hidden ? L(@"숨김으로 열기") : @"";
         i.checkable = YES;
         i.payload = li;
         i.checked = [previouslyChecked containsObject:[@"1:" stringByAppendingString:li.path]];
@@ -362,16 +362,16 @@ BOOL appRunning(NSString* bundleId) {
     // 백그라운드 항목
     ReviewCategory* bg = [ReviewCategory new];
     bg.tag = kBackground;
-    bg.name = @"백그라운드 항목";
-    bg.nameColumnTitle = @"항목";
-    bg.column1Title = @"종류";
-    bg.column2Title = @"상태";
-    bg.info = @"앱이 설치한 에이전트·데몬입니다. 끄면 다음 로그인부터 실행되지 않고, 언제든 다시 켤 수 있습니다. "
-              @"체크 상자가 없는 항목은 앱 안에 들어 있어 시스템 설정에서만 바꿀 수 있습니다.";
-    bg.primaryAction = @"끄기";
-    bg.secondaryAction = @"다시 켜기";
+    bg.name = L(@"백그라운드 항목");
+    bg.nameColumnTitle = L(@"항목");
+    bg.column1Title = L(@"종류");
+    bg.column2Title = L(@"상태");
+    bg.info = L(@"앱이 설치한 에이전트·데몬입니다. 끄면 다음 로그인부터 실행되지 않고, 언제든 다시 켤 수 있습니다. "
+              @"체크 상자가 없는 항목은 앱 안에 들어 있어 시스템 설정에서만 바꿀 수 있습니다.");
+    bg.primaryAction = L(@"끄기");
+    bg.secondaryAction = L(@"다시 켜기");
     bg.secondaryNeedsSelection = YES;
-    bg.emptyText = @"타사 백그라운드 항목이 없습니다.";
+    bg.emptyText = L(@"타사 백그라운드 항목이 없습니다.");
     items = [NSMutableArray array];
     for (size_t idx = 0; idx < _launchItems.size(); ++idx) {
         const auto& li = _launchItems[idx];
@@ -381,15 +381,15 @@ BOOL appRunning(NSString* bundleId) {
         i.path = CUStr(li.plistPath);
         i.icon = li.appPath.empty() ? CUBadgeIcon(@"gearshape.2.fill", NSColor.systemGrayColor, 30)
                                     : [NSWorkspace.sharedWorkspace iconForFile:CUStr(li.appPath)];
-        i.column1 = CUStr(broomservice::scopeName(li.scope));
+        i.column1 = CULStr(broomservice::scopeName(li.scope));
         if (li.disabled) {
-            i.column2 = @"꺼짐";
+            i.column2 = L(@"꺼짐");
             i.column2Color = NSColor.tertiaryLabelColor;
         } else if (li.running) {
-            i.column2 = [NSString stringWithFormat:@"실행 중 (PID %d)", li.pid];
+            i.column2 = [NSString stringWithFormat:L(@"실행 중 (PID %d)"), li.pid];
             i.column2Color = NSColor.systemGreenColor;
         } else {
-            i.column2 = @"켜짐";
+            i.column2 = L(@"켜짐");
         }
         i.checkable = li.scope != broomservice::LaunchItem::Scope::Embedded;
         i.tag = static_cast<NSInteger>(idx);
@@ -428,15 +428,15 @@ BOOL appRunning(NSString* bundleId) {
         hasPurge |= [t.key isEqualToString:@"memory"];
     }
     if (hasMail && appRunning(@"com.apple.mail")) {
-        CUInfo(self.view.window, @"Mail 앱을 먼저 종료하세요", @"Mail이 실행 중이면 색인 데이터베이스를 정리할 수 없습니다.");
+        CUInfo(self.view.window, L(@"Mail 앱을 먼저 종료하세요"), L(@"Mail이 실행 중이면 색인 데이터베이스를 정리할 수 없습니다."));
         return;
     }
     NSString* audioNote = hasPurge && broomservice::isAudioPlaying()
-                              ? @"\n\n지금 소리가 재생 중입니다. purge가 실행되는 몇 초 동안 오디오가 끊기거나 \"지직\" 하는 소리가 날 수 있습니다 (스피커에는 해가 없습니다)."
+                              ? L(@"\n\n지금 소리가 재생 중입니다. purge가 실행되는 몇 초 동안 오디오가 끊기거나 \"지직\" 하는 소리가 날 수 있습니다 (스피커에는 해가 없습니다).")
                               : @"";
     NSString* list = [[tasks valueForKey:@"title"] componentsJoinedByString:@"\n"];
-    if (!CUConfirm(self.view.window, @"선택한 작업을 실행할까요?",
-                   [NSString stringWithFormat:@"%lu개 작업을 실행합니다.%@", (unsigned long)tasks.count, audioNote], @"실행", list))
+    if (!CUConfirm(self.view.window, L(@"선택한 작업을 실행할까요?"),
+                   [NSString stringWithFormat:L(@"%lu개 작업을 실행합니다.%@"), (unsigned long)tasks.count, audioNote], L(@"실행"), list))
         return;
 
     // 관리자 작업은 하나의 스크립트로 묶어 암호를 한 번만 묻는다. 작업별 성공 여부는 표시 줄로 구분한다.
@@ -449,7 +449,7 @@ BOOL appRunning(NSString* bundleId) {
             [userTasks addObject:t];
     }
 
-    [_panel setBusy:YES message:@"작업을 실행하는 중…"];
+    [_panel setBusy:YES message:L(@"작업을 실행하는 중…")];
     __weak PerformanceViewController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       NSMutableArray<NSString*>* ok = [NSMutableArray array];
@@ -483,12 +483,12 @@ BOOL appRunning(NSString* bundleId) {
             s->_tasks = [s buildTasks];
             [s rebuild];
         }
-        NSString* msg = ok.count ? [NSString stringWithFormat:@"완료: %@", [ok componentsJoinedByString:@", "]]
-                                 : (cancelled ? @"관리자 인증이 취소되었습니다." : @"실행된 작업이 없습니다.");
+        NSString* msg = ok.count ? [NSString stringWithFormat:L(@"완료: %@"), [ok componentsJoinedByString:@", "]]
+                                 : (cancelled ? L(@"관리자 인증이 취소되었습니다.") : L(@"실행된 작업이 없습니다."));
         [s->_panel setBusy:NO message:msg];
         if (failed.count)
-            CUInfo(s.view.window, @"일부 작업이 실패했습니다",
-                   [NSString stringWithFormat:@"%@\n\nMail 정리가 실패했다면 Mail 앱을 닫은 뒤 다시 시도하세요.",
+            CUInfo(s.view.window, L(@"일부 작업이 실패했습니다"),
+                   [NSString stringWithFormat:L(@"%@\n\nMail 정리가 실패했다면 Mail 앱을 닫은 뒤 다시 시도하세요."),
                                               [failed componentsJoinedByString:@"\n"]]);
       });
     });
@@ -498,14 +498,14 @@ BOOL appRunning(NSString* bundleId) {
     NSMutableArray* names = [NSMutableArray array];
     for (ReviewItem* i in items) [names addObject:((LoginItem*)i.payload).name];
     if (!names.count) return;
-    if (!CUConfirm(self.view.window, @"로그인 항목에서 제거할까요?",
-                   @"다음 로그인부터 자동으로 열리지 않습니다. 앱 자체는 지워지지 않습니다.", @"제거",
+    if (!CUConfirm(self.view.window, L(@"로그인 항목에서 제거할까요?"),
+                   L(@"다음 로그인부터 자동으로 열리지 않습니다. 앱 자체는 지워지지 않습니다."), L(@"제거"),
                    [names componentsJoinedByString:@"\n"]))
         return;
     NSMutableString* script = [NSMutableString stringWithString:@"tell application \"System Events\"\n"];
     for (NSString* n in names) [script appendFormat:@"  delete login item \"%@\"\n", appleScriptString(n)];
     [script appendString:@"end tell"];
-    [_panel setBusy:YES message:@"제거하는 중…"];
+    [_panel setBusy:YES message:L(@"제거하는 중…")];
     __weak PerformanceViewController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       NSTask* task = [NSTask new];
@@ -519,7 +519,7 @@ BOOL appRunning(NSString* bundleId) {
         if (!s) return;
         s->_loginItems = login;
         [s rebuild];
-        [s->_panel setBusy:NO message:[NSString stringWithFormat:@"로그인 항목 %lu개를 제거했습니다.", (unsigned long)names.count]];
+        [s->_panel setBusy:NO message:[NSString stringWithFormat:L(@"로그인 항목 %lu개를 제거했습니다."), (unsigned long)names.count]];
       });
     });
 }
@@ -538,13 +538,13 @@ BOOL appRunning(NSString* bundleId) {
         [names addObject:i.title];
     }
     if (!names.count) return;
-    NSString* message = enable ? @"선택한 항목을 다시 켭니다. 다음 로그인부터(일부는 바로) 실행됩니다."
-                               : @"지금 실행 중이면 종료되고, 다음 로그인부터 실행되지 않습니다. 앱의 자동 업데이트나 동기화 기능이 멈출 수 있으며, 언제든 \"다시 켜기\"로 되돌릴 수 있습니다.";
-    if (!CUConfirm(self.view.window, enable ? @"선택한 항목을 다시 켤까요?" : @"선택한 백그라운드 항목을 끌까요?", message,
-                   enable ? @"다시 켜기" : @"끄기", [names componentsJoinedByString:@"\n"]))
+    NSString* message = enable ? L(@"선택한 항목을 다시 켭니다. 다음 로그인부터(일부는 바로) 실행됩니다.")
+                               : L(@"지금 실행 중이면 종료되고, 다음 로그인부터 실행되지 않습니다. 앱의 자동 업데이트나 동기화 기능이 멈출 수 있으며, 언제든 \"다시 켜기\"로 되돌릴 수 있습니다.");
+    if (!CUConfirm(self.view.window, enable ? L(@"선택한 항목을 다시 켤까요?") : L(@"선택한 백그라운드 항목을 끌까요?"), message,
+                   enable ? L(@"다시 켜기") : L(@"끄기"), [names componentsJoinedByString:@"\n"]))
         return;
 
-    [_panel setBusy:YES message:enable ? @"다시 켜는 중…" : @"끄는 중…"];
+    [_panel setBusy:YES message:enable ? L(@"다시 켜는 중…") : L(@"끄는 중…")];
     __weak PerformanceViewController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       if (userCmds.count) runShell([userCmds componentsJoinedByString:@"; "], NO);
@@ -559,7 +559,7 @@ BOOL appRunning(NSString* bundleId) {
             if (c.tag == kBackground)
                 for (ReviewItem* i in c.items) i.checked = NO;
         [s rebuild];
-        [s->_panel setBusy:NO message:[NSString stringWithFormat:@"%lu개 항목을 %@.", (unsigned long)names.count, enable ? @"다시 켰습니다" : @"껐습니다"]];
+        [s->_panel setBusy:NO message:[NSString stringWithFormat:L(@"%lu개 항목을 %@."), (unsigned long)names.count, enable ? L(@"다시 켰습니다") : L(@"껐습니다")]];
       });
     });
 }

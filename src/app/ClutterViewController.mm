@@ -38,9 +38,10 @@ NSString* number(uint64_t n) {
 
 - (void)loadView {
     _checked = @[ [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set] ];
-    _panel = [[ReviewPanel alloc] initWithTitle:@"정리함"
-                                           hint:@"중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드 폴더, 개발 도구 캐시를 찾아 보여 줍니다."
-                                       idleText:@"스캔 버튼을 눌러 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 확인하세요."];
+    _panel = [[ReviewPanel alloc] initWithTitle:L(@"정리함")
+                                           hint:L(@"중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드 폴더, 개발 도구 캐시를 찾아 보여 줍니다.")
+                                       idleText:L(@"스캔 버튼을 눌러 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 확인하세요.")];
+    _panel.ignoreScope = @"정리함";
     __weak ClutterViewController* weakSelf = self;
     _panel.onScan = ^{
       ClutterViewController* s = weakSelf;
@@ -71,7 +72,7 @@ NSString* number(uint64_t n) {
     _progress = progress;
     _started = [NSDate date];
     _panel.scanning = YES;
-    _panel.status = @"파일을 찾는 중…";
+    _panel.status = L(@"파일을 찾는 중…");
     _timer = [NSTimer scheduledTimerWithTimeInterval:0.3 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
 
     __weak ClutterViewController* weakSelf = self;
@@ -86,10 +87,10 @@ NSString* number(uint64_t n) {
 - (void)tick:(NSTimer*)t {
     if (!_progress) return;
     if (_progress->cancel.load()) return;
-    static NSString* const stages[] = {@"파일을 찾는 중", @"중복 파일을 비교하는 중", @"비슷한 이미지를 찾는 중",
-                                       @"다운로드 폴더를 분석하는 중", @"개발 도구 캐시를 확인하는 중"};
+    static NSString* const stages[] = {L(@"파일을 찾는 중"), L(@"중복 파일을 비교하는 중"), L(@"비슷한 이미지를 찾는 중"),
+                                       L(@"다운로드 폴더를 분석하는 중"), L(@"개발 도구 캐시를 확인하는 중")};
     int stage = std::clamp(_progress->stage.load(), 0, 4);
-    _panel.status = [NSString stringWithFormat:@"%@… 파일 %@개 확인 (%d/5단계)", stages[stage],
+    _panel.status = [NSString stringWithFormat:L(@"%@… 파일 %@개 확인 (%d/5단계)"), stages[stage],
                                                number(_progress->filesSeen.load()), stage + 1];
 }
 
@@ -103,7 +104,7 @@ NSString* number(uint64_t n) {
     if (cancelled) {
         // 중지하면 이전 결과(있다면)를 그대로 두고, 아무것도 바꾸지 않는다
         _panel.scanning = NO;
-        _panel.status = @"스캔을 중지했습니다.";
+        _panel.status = L(@"스캔을 중지했습니다.");
         [self rebuildAll];
         return;
     }
@@ -111,7 +112,7 @@ NSString* number(uint64_t n) {
     _panel.hasScanned = YES;
     _panel.scanning = NO;
     [self rebuildAll];
-    _panel.status = [NSString stringWithFormat:@"완료: 파일 %@개 확인 — %.0f초", number(report->filesScanned), secs];
+    _panel.status = [NSString stringWithFormat:L(@"완료: 파일 %@개 확인 — %.0f초"), number(report->filesScanned), secs];
 }
 
 // ------------------------------------------------------------------ 목록
@@ -149,23 +150,23 @@ NSString* number(uint64_t n) {
         ReviewItem* header = [ReviewItem new];
         header.header = YES;
         if (g.folders)
-            header.title = [NSString stringWithFormat:@"내용이 같은 폴더 · 같은 파일 %@개 · 각 %@", number(g.folderFileCount), CUBytes(g.files[0].size)];
+            header.title = [NSString stringWithFormat:L(@"내용이 같은 폴더 · 같은 파일 %@개 · 각 %@"), number(g.folderFileCount), CUBytes(g.files[0].size)];
         else if (images)
-            header.title = [NSString stringWithFormat:@"비슷한 이미지 %zu장", g.files.size()];
+            header.title = [NSString stringWithFormat:L(@"비슷한 이미지 %zu장"), g.files.size()];
         else
-            header.title = [NSString stringWithFormat:@"같은 파일 %zu개 · 각 %@", g.files.size(), CUBytes(g.files[0].size)];
+            header.title = [NSString stringWithFormat:L(@"같은 파일 %zu개 · 각 %@"), g.files.size(), CUBytes(g.files[0].size)];
         [items addObject:header];
         for (size_t i = 0; i < g.files.size(); ++i) {
             ReviewItem* item = [self fileItem:g.files[i] category:c.tag];
             item.tag = (NSInteger)gi;
             item.wantsThumbnail = images;
             // 판단에 필요한 사실만 보여 준다 (어느 것을 남길지는 사용자가 정한다)
-            item.column2 = [NSString stringWithFormat:@"수정: %@", CURelativeDate(g.files[i].mtime)];
+            item.column2 = [NSString stringWithFormat:L(@"수정: %@"), CURelativeDate(g.files[i].mtime)];
             if (g.folders) {
-                item.subtitle = [item.subtitle stringByAppendingString:@" · 폴더"];
+                item.subtitle = [item.subtitle stringByAppendingString:L(@" · 폴더")];
                 bool hasUnique = g.uniqueInRemovable > 0 && i != g.keep;
                 if (hasUnique) {
-                    item.column2 = [NSString stringWithFormat:@"이 폴더에만 있는 파일 %@개", number(g.uniqueInRemovable)];
+                    item.column2 = [NSString stringWithFormat:L(@"이 폴더에만 있는 파일 %@개"), number(g.uniqueInRemovable)];
                     item.column2Color = NSColor.systemOrangeColor;
                 }
             }
@@ -187,7 +188,7 @@ NSString* number(uint64_t n) {
         for (const auto& lf : r.largeFiles) {
             if (limit && lf.lastOpened > now - static_cast<int64_t>(limit) * 86400) continue;
             ReviewItem* item = [self fileItem:lf.file category:kLarge];
-            item.column2 = [NSString stringWithFormat:@"사용: %@", CURelativeDate(lf.lastOpened)];
+            item.column2 = [NSString stringWithFormat:L(@"사용: %@"), CURelativeDate(lf.lastOpened)];
             [items addObject:item];
         }
         c.items = items;
@@ -195,13 +196,13 @@ NSString* number(uint64_t n) {
         NSInteger fi = c.filterIndex;
         NSArray* sources = c.filterTitles.count ? [c.filterTitles subarrayWithRange:NSMakeRange(1, c.filterTitles.count - 1)] : @[];
         for (const auto& d : r.downloads) {
-            NSString* src = d.source.empty() ? @"출처 알 수 없음" : CUStr(d.source);
+            NSString* src = d.source.empty() ? L(@"출처 알 수 없음") : CUStr(d.source);
             if (fi > 0 && fi - 1 < (NSInteger)sources.count && ![sources[(NSUInteger)fi - 1] hasPrefix:[src stringByAppendingString:@" ("]])
                 continue;
             ReviewItem* item = [ReviewItem new];
             item.path = CUStr(d.path);
             item.title = CUStr(d.name);
-            item.subtitle = d.url.empty() ? (d.isDirectory ? @"폴더" : @"") : CUStr(d.url);
+            item.subtitle = d.url.empty() ? (d.isDirectory ? L(@"폴더") : @"") : CUStr(d.url);
             item.column1 = CUBytes(d.size);
             item.column2 = [NSString stringWithFormat:@"%@ · %@", d.source.empty() ? @"—" : src, CURelativeDate(d.added)];
             item.bytes = d.size;
@@ -227,11 +228,11 @@ NSString* number(uint64_t n) {
                 if (d.tool != tool) continue;
                 ReviewItem* item = [ReviewItem new];
                 item.path = CUStr(d.path);
-                item.title = CUStr(d.label);
+                item.title = d.child.empty() ? CULStr(d.label) : [NSString stringWithFormat:@"%@ · %@", CULStr(d.label), CUStr(d.child)];
                 item.subtitle = tildePath(item.path);
                 item.icon = [NSWorkspace.sharedWorkspace iconForFile:item.path];
                 item.column1 = CUBytes(d.size);
-                item.column2 = CUStr(d.note);
+                item.column2 = CULStr(d.note);
                 if (!d.regenerates) item.column2Color = NSColor.systemOrangeColor;
                 item.bytes = d.size;
                 item.checkable = YES;
@@ -242,7 +243,7 @@ NSString* number(uint64_t n) {
             ReviewItem* header = [ReviewItem new];
             header.header = YES;
             header.tag = group;
-            header.title = [NSString stringWithFormat:@"%@ · %@ · %lu개", CUStr(tool), CUBytes(toolBytes), (unsigned long)rows.count];
+            header.title = [NSString stringWithFormat:L(@"%@ · %@ · %lu개"), CULStr(tool), CUBytes(toolBytes), (unsigned long)rows.count];
             [items addObject:header];
             [items addObjectsFromArray:rows];
         }
@@ -255,53 +256,58 @@ NSString* number(uint64_t n) {
 
     ReviewCategory* dup = [ReviewCategory new];
     dup.tag = kDuplicates;
-    dup.name = @"중복 파일";
-    dup.nameColumnTitle = @"파일";
-    dup.column1Title = @"크기";
-    dup.column2Title = @"정보";
-    dup.primaryAction = @"휴지통으로 이동";
-    dup.emptyText = @"중복 파일이 없습니다. ✨";
+    dup.identifier = @"중복 파일";
+    dup.name = L(dup.identifier);
+    dup.nameColumnTitle = L(@"파일");
+    dup.column1Title = L(@"크기");
+    dup.column2Title = L(@"정보");
+    dup.primaryAction = L(@"휴지통으로 이동");
+    dup.emptyText = L(@"중복 파일이 없습니다. ✨");
 
     ReviewCategory* sim = [ReviewCategory new];
     sim.tag = kSimilar;
-    sim.name = @"비슷한 이미지";
-    sim.nameColumnTitle = @"이미지";
-    sim.column1Title = @"크기";
-    sim.column2Title = @"정보";
-    sim.info = @"모양이 비슷한 사진입니다 (연사, 보정본, 크기만 다른 사본 등). 사진 앱 보관함 안의 사진은 제외했습니다.";
-    sim.primaryAction = @"휴지통으로 이동";
-    sim.emptyText = @"비슷한 이미지가 없습니다.";
+    sim.identifier = @"비슷한 이미지";
+    sim.name = L(sim.identifier);
+    sim.nameColumnTitle = L(@"이미지");
+    sim.column1Title = L(@"크기");
+    sim.column2Title = L(@"정보");
+    sim.info = L(@"모양이 비슷한 사진입니다 (연사, 보정본, 크기만 다른 사본 등). 사진 앱 보관함 안의 사진은 제외했습니다.");
+    sim.primaryAction = L(@"휴지통으로 이동");
+    sim.emptyText = L(@"비슷한 이미지가 없습니다.");
 
     ReviewCategory* large = [ReviewCategory new];
     large.tag = kLarge;
-    large.name = @"크고 오래된 파일";
-    large.nameColumnTitle = @"파일";
-    large.column1Title = @"크기";
-    large.column2Title = @"마지막 사용";
-    large.info = @"50 MB 이상인 파일을 크기 순으로 보여 줍니다.";
-    large.primaryAction = @"휴지통으로 이동";
-    large.filterTitles = @[ @"전체", @"30일 이상 사용 안 함", @"90일 이상 사용 안 함", @"1년 이상 사용 안 함" ];
-    large.emptyText = @"조건에 맞는 파일이 없습니다.";
+    large.identifier = @"크고 오래된 파일";
+    large.name = L(large.identifier);
+    large.nameColumnTitle = L(@"파일");
+    large.column1Title = L(@"크기");
+    large.column2Title = L(@"마지막 사용");
+    large.info = L(@"50 MB 이상인 파일을 크기 순으로 보여 줍니다.");
+    large.primaryAction = L(@"휴지통으로 이동");
+    large.filterTitles = @[ L(@"전체"), L(@"30일 이상 사용 안 함"), L(@"90일 이상 사용 안 함"), L(@"1년 이상 사용 안 함") ];
+    large.emptyText = L(@"조건에 맞는 파일이 없습니다.");
 
     ReviewCategory* dl = [ReviewCategory new];
     dl.tag = kDownloads;
-    dl.name = @"다운로드";
-    dl.nameColumnTitle = @"항목";
-    dl.column1Title = @"크기";
-    dl.column2Title = @"내려받은 앱 · 날짜";
-    dl.info = @"다운로드 폴더의 항목을 내려받은 앱(브라우저, 메신저 등)별로 볼 수 있습니다.";
-    dl.primaryAction = @"휴지통으로 이동";
-    dl.emptyText = @"다운로드 폴더가 비어 있습니다.";
+    dl.identifier = @"다운로드";
+    dl.name = L(dl.identifier);
+    dl.nameColumnTitle = L(@"항목");
+    dl.column1Title = L(@"크기");
+    dl.column2Title = L(@"내려받은 앱 · 날짜");
+    dl.info = L(@"다운로드 폴더의 항목을 내려받은 앱(브라우저, 메신저 등)별로 볼 수 있습니다.");
+    dl.primaryAction = L(@"휴지통으로 이동");
+    dl.emptyText = L(@"다운로드 폴더가 비어 있습니다.");
 
     ReviewCategory* dev = [ReviewCategory new];
     dev.tag = kDevTools;
-    dev.name = @"개발 도구";
-    dev.nameColumnTitle = @"항목 · 위치";
-    dev.column1Title = @"크기";
-    dev.column2Title = @"지우면";
-    dev.info = @"개발 도구가 만든 캐시입니다. 대부분 다시 만들어지지만 첫 빌드가 느려질 수 있습니다. 도구를 끄고 지우세요.";
-    dev.primaryAction = @"휴지통으로 이동";
-    dev.emptyText = @"개발 도구 캐시가 없습니다.";
+    dev.identifier = @"개발 도구";
+    dev.name = L(dev.identifier);
+    dev.nameColumnTitle = L(@"항목 · 위치");
+    dev.column1Title = L(@"크기");
+    dev.column2Title = L(@"지우면");
+    dev.info = L(@"개발 도구가 만든 캐시입니다. 대부분 다시 만들어지지만 첫 빌드가 느려질 수 있습니다. 도구를 끄고 지우세요.");
+    dev.primaryAction = L(@"휴지통으로 이동");
+    dev.emptyText = L(@"개발 도구 캐시가 없습니다.");
 
     for (ReviewCategory* c in @[ dup, sim, large, dl, dev ]) c.ignorable = YES;
 
@@ -315,9 +321,9 @@ NSString* number(uint64_t n) {
     if (_report) {
         const auto& r = *_report;
         dup.info = r.duplicateGroupsTotal > r.duplicates.size()
-                       ? [NSString stringWithFormat:@"내용이 완전히 같은 파일입니다. 큰 것부터 %zu개 묶음을 보여 줍니다 (전체 %zu개).",
+                       ? [NSString stringWithFormat:L(@"내용이 완전히 같은 파일입니다. 큰 것부터 %zu개 묶음을 보여 줍니다 (전체 %zu개)."),
                                                     r.duplicates.size(), r.duplicateGroupsTotal]
-                       : @"내용이 완전히 같은 파일입니다. 남길 것과 지울 것을 직접 고르세요.";
+                       : L(@"내용이 완전히 같은 파일입니다. 남길 것과 지울 것을 직접 고르세요.");
         [self buildGroups:r.duplicates category:dup images:NO];
         [self buildGroups:r.similarImages category:sim images:YES];
 
@@ -326,9 +332,9 @@ NSString* number(uint64_t n) {
         std::vector<std::pair<uint64_t, std::string>> sources;
         for (const auto& [s, b] : bySource) sources.push_back({b, s});
         std::sort(sources.rbegin(), sources.rend());
-        NSMutableArray* titles = [NSMutableArray arrayWithObject:@"모든 앱"];
+        NSMutableArray* titles = [NSMutableArray arrayWithObject:L(@"모든 앱")];
         for (const auto& [b, s] : sources)
-            [titles addObject:[NSString stringWithFormat:@"%@ (%@)", s.empty() ? @"출처 알 수 없음" : CUStr(s), CUBytes(b)]];
+            [titles addObject:[NSString stringWithFormat:@"%@ (%@)", s.empty() ? L(@"출처 알 수 없음") : CUStr(s), CUBytes(b)]];
         dl.filterTitles = titles;
         if (dl.filterIndex >= (NSInteger)titles.count) dl.filterIndex = 0;
 
@@ -337,8 +343,8 @@ NSString* number(uint64_t n) {
         std::vector<std::pair<uint64_t, std::string>> tools;
         for (const auto& [t, b] : byTool) tools.push_back({b, t});
         std::sort(tools.rbegin(), tools.rend());
-        NSMutableArray* toolTitles = [NSMutableArray arrayWithObject:@"모든 도구"];
-        for (const auto& [b, t] : tools) [toolTitles addObject:[NSString stringWithFormat:@"%@ (%@)", CUStr(t), CUBytes(b)]];
+        NSMutableArray* toolTitles = [NSMutableArray arrayWithObject:L(@"모든 도구")];
+        for (const auto& [b, t] : tools) [toolTitles addObject:[NSString stringWithFormat:@"%@ (%@)", CULStr(t), CUBytes(b)]];
         dev.filterTitles = toolTitles;
         if (dev.filterIndex >= (NSInteger)toolTitles.count) dev.filterIndex = 0;
     }
@@ -368,7 +374,7 @@ NSString* number(uint64_t n) {
         for (const auto& [tag, counts] : perGroup)
             if (counts.second > 0 && counts.second >= counts.first) ++whole;
         if (whole > 0)
-            extraWarning = [NSString stringWithFormat:@"\n\n주의: %d개 묶음은 모든 파일을 선택해서, 그 묶음에는 남는 사본이 없습니다.", whole];
+            extraWarning = [NSString stringWithFormat:L(@"\n\n주의: %d개 묶음은 모든 파일을 선택해서, 그 묶음에는 남는 사본이 없습니다."), whole];
     }
 
     uint64_t total = 0;
@@ -381,11 +387,11 @@ NSString* number(uint64_t n) {
         [urls addObject:[NSURL fileURLWithPath:i.path]];
         if (details.length < 200000) [details appendFormat:@"%@  %@\n", CUBytes(i.bytes), tildePath(i.path)];
     }
-    NSString* msg = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.%@",
+    NSString* msg = [NSString stringWithFormat:L(@"%lu개 항목(%@)을 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.%@"),
                                                (unsigned long)items.count, CUBytes(total), extraWarning];
-    if (!CUConfirm(self.view.window, @"선택한 항목을 휴지통으로 옮길까요?", msg, @"휴지통으로 이동", details)) return;
+    if (!CUConfirm(self.view.window, L(@"선택한 항목을 휴지통으로 옮길까요?"), msg, L(@"휴지통으로 이동"), details)) return;
 
-    [_panel setBusy:YES message:@"휴지통으로 옮기는 중…"];
+    [_panel setBusy:YES message:L(@"휴지통으로 옮기는 중…")];
     __weak ClutterViewController* weakSelf = self;
     CURecycle(urls, @"정리함", sizes, ^(NSArray<NSURL*>* trashed, NSError* error) {
       ClutterViewController* s = weakSelf;
@@ -393,9 +399,9 @@ NSString* number(uint64_t n) {
       std::set<std::string> gone;
       for (NSURL* u in trashed) gone.insert(CUStd(u.path));
       [s removePaths:gone];
-      [s->_panel setBusy:NO message:[NSString stringWithFormat:@"%lu개 항목을 휴지통으로 옮겼습니다.", (unsigned long)trashed.count]];
+      [s->_panel setBusy:NO message:[NSString stringWithFormat:L(@"%lu개 항목을 휴지통으로 옮겼습니다."), (unsigned long)trashed.count]];
       if (error && trashed.count < urls.count)
-          CUInfo(s.view.window, @"일부 항목을 옮기지 못했습니다", error.localizedDescription);
+          CUInfo(s.view.window, L(@"일부 항목을 옮기지 못했습니다"), error.localizedDescription);
     });
 }
 

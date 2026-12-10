@@ -116,7 +116,7 @@ static const size_t kMaxSamples = 120;
         NSFontAttributeName : [NSFont systemFontOfSize:10],
         NSForegroundColorAttributeName : NSColor.tertiaryLabelColor
     };
-    [@"최근 2분" drawAtPoint:NSMakePoint(b.origin.x + 10, NSMaxY(b) - 16) withAttributes:small];
+    [L(@"최근 2분") drawAtPoint:NSMakePoint(b.origin.x + 10, NSMaxY(b) - 16) withAttributes:small];
 
     if (_samples.size() < 2) return;
     const CGFloat inset = 6;

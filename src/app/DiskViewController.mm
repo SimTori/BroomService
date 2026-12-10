@@ -39,18 +39,18 @@
 - (void)loadView {
     NSView* root = [NSView new];
 
-    NSTextField* title = CULabel(@"디스크 용량", 24, NSFontWeightBold, nil);
-    NSTextField* hint = CULabel(@"어떤 폴더가 공간을 차지하는지 한눈에 확인하세요. 칸을 누르면 그 폴더로 들어갑니다.", 12,
+    NSTextField* title = CULabel(L(@"디스크 용량"), 24, NSFontWeightBold, nil);
+    NSTextField* hint = CULabel(L(@"어떤 폴더가 공간을 차지하는지 한눈에 확인하세요. 칸을 누르면 그 폴더로 들어갑니다."), 12,
                                 NSFontWeightRegular, NSColor.secondaryLabelColor);
 
     _targetPopup = [NSPopUpButton new];
     _targetPopup.translatesAutoresizingMaskIntoConstraints = NO;
-    [_targetPopup addItemsWithTitles:@[ @"홈 폴더", @"시작 디스크 전체", @"폴더 선택…" ]];
-    _scanButton = CUPrimaryButton(@"스캔", self, @selector(askAndScan:));
+    [_targetPopup addItemsWithTitles:@[ L(@"홈 폴더"), L(@"시작 디스크 전체"), L(@"폴더 선택…") ]];
+    _scanButton = CUPrimaryButton(L(@"스캔"), self, @selector(askAndScan:));
     _scanButton.image = CUSymbol(@"magnifyingglass", 12);
     _scanButton.imagePosition = NSImageLeading;
     _scanButton.controlSize = NSControlSizeLarge;
-    _stopButton = CUButton(@"중지", self, @selector(stopScan:));
+    _stopButton = CUButton(L(@"중지"), self, @selector(stopScan:));
     _stopButton.hidden = YES;
 
     NSStackView* header = CUHStack(@[ CUVStack(@[ title, hint ], 4), CUSpacer(), _targetPopup, _stopButton, _scanButton ], 10);
@@ -59,7 +59,7 @@
     _volumeLabel = CULabel(@"", 12, NSFontWeightMedium, nil);
     _volumeBar = [SegmentBarView new];
     _volumeBar.translatesAutoresizingMaskIntoConstraints = NO;
-    NSButton* perms = CUButton(@"권한 확인…", self, @selector(openPermissions:));
+    NSButton* perms = CUButton(L(@"권한 확인…"), self, @selector(openPermissions:));
     perms.controlSize = NSControlSizeSmall;
     perms.font = [NSFont systemFontOfSize:11];
     NSStackView* volumeRow = CUHStack(@[ _volumeLabel, CUSpacer(), perms ], 8);
@@ -67,7 +67,7 @@
     // 경로 표시줄
     _upButton = CUButton(@"", self, @selector(goUp:));
     _upButton.image = CUSymbol(@"chevron.left", 12);
-    _upButton.toolTip = @"상위 폴더";
+    _upButton.toolTip = L(@"상위 폴더");
     _upButton.enabled = NO;
     _pathLabel = CULabel(@"", 13, NSFontWeightSemibold, nil);
     _pathLabel.lineBreakMode = NSLineBreakByTruncatingHead;
@@ -170,7 +170,7 @@
     uint64_t total = [v[NSURLVolumeTotalCapacityKey] unsignedLongLongValue];
     uint64_t avail = [v[NSURLVolumeAvailableCapacityForImportantUsageKey] unsignedLongLongValue];
     uint64_t used = total > avail ? total - avail : 0;
-    _volumeLabel.stringValue = [NSString stringWithFormat:@"%@ — %@ 사용 중 / 전체 %@ (여유 %@)",
+    _volumeLabel.stringValue = [NSString stringWithFormat:L(@"%@ — %@ 사용 중 / 전체 %@ (여유 %@)"),
                                                          v[NSURLVolumeLocalizedNameKey] ?: @"Macintosh HD", CUBytes(used),
                                                          CUBytes(total), CUBytes(avail)];
     [_volumeBar setSegments:@[ @(used), @(avail) ]
@@ -213,7 +213,7 @@
             NSOpenPanel* panel = [NSOpenPanel openPanel];
             panel.canChooseDirectories = YES;
             panel.canChooseFiles = NO;
-            panel.prompt = @"스캔";
+            panel.prompt = L(@"스캔");
             if ([panel runModal] != NSModalResponseOK) return;
             path = panel.URL.path;
             break;
@@ -232,7 +232,7 @@
     [_spinner startAnimation:nil];
     _root.reset();
     _current = nullptr;
-    _treemap.placeholder = @"스캔하는 중입니다…";
+    _treemap.placeholder = L(@"스캔하는 중입니다…");
     _treemap.node = nullptr;
     [_table reloadData];
     [self updatePath];
@@ -258,13 +258,13 @@
 
 - (void)stopScan:(id)sender {
     if (_progress) _progress->cancel = true;
-    _status.stringValue = @"중지하는 중…";
+    _status.stringValue = L(@"중지하는 중…");
 }
 
 - (void)progressTick:(NSTimer*)timer {
     if (!_progress) return;
     NSTimeInterval elapsed = -[_scanStart timeIntervalSinceNow];
-    _status.stringValue = [NSString stringWithFormat:@"스캔 중… 파일 %@개 · %@ · %.0f초  %@",
+    _status.stringValue = [NSString stringWithFormat:L(@"스캔 중… 파일 %@개 · %@ · %.0f초  %@"),
                                                     [NSNumberFormatter localizedStringFromNumber:@(_progress->files.load())
                                                                                      numberStyle:NSNumberFormatterDecimalStyle],
                                                     CUBytes(_progress->bytes.load()), elapsed,
@@ -288,12 +288,12 @@
 
     NSTimeInterval elapsed = -[_scanStart timeIntervalSinceNow];
     uint64_t errors = progress->errors.load();
-    NSString* summary = [NSString stringWithFormat:@"%@ 파일 %@개, %@ — %.1f초", cancelled ? @"(중지됨)" : @"완료:",
+    NSString* summary = [NSString stringWithFormat:L(@"%@ 파일 %@개, %@ — %.1f초"), cancelled ? L(@"(중지됨)") : L(@"완료:"),
                                                   [NSNumberFormatter localizedStringFromNumber:@(_root->fileCount)
                                                                                    numberStyle:NSNumberFormatterDecimalStyle],
                                                   CUBytes(_root->size), elapsed];
     if (errors > 0)
-        summary = [summary stringByAppendingFormat:@" · 접근할 수 없는 폴더 %llu개 (권한이 없거나 제외한 폴더)",
+        summary = [summary stringByAppendingFormat:L(@" · 접근할 수 없는 폴더 %llu개 (권한이 없거나 제외한 폴더)"),
                                                    (unsigned long long)errors];
     _status.stringValue = summary;
     [self updateVolumeInfo];
@@ -315,7 +315,7 @@
 
 - (void)updatePath {
     if (!_current) {
-        _pathLabel.stringValue = _progress ? CUStr(CUStd(_rootPath)) : @"스캔 결과 없음";
+        _pathLabel.stringValue = _progress ? CUStr(CUStd(_rootPath)) : L(@"스캔 결과 없음");
         _sizeLabel.stringValue = @"";
         _upButton.enabled = NO;
         return;
@@ -324,7 +324,7 @@
     NSString* home = NSHomeDirectory();
     if ([p hasPrefix:home]) p = [@"~" stringByAppendingString:[p substringFromIndex:home.length]];
     _pathLabel.stringValue = p;
-    _sizeLabel.stringValue = [NSString stringWithFormat:@"%@ · 파일 %@개", CUBytes(_current->size),
+    _sizeLabel.stringValue = [NSString stringWithFormat:L(@"%@ · 파일 %@개"), CUBytes(_current->size),
                                                        [NSNumberFormatter localizedStringFromNumber:@(_current->fileCount)
                                                                                         numberStyle:NSNumberFormatterDecimalStyle]];
     _upButton.enabled = _current->parent != nullptr;
@@ -337,7 +337,7 @@
         return;
     }
     double pct = (_current && _current->size) ? 100.0 * (double)node->size / (double)_current->size : 0;
-    NSString* kind = node->isAggregate ? @"작은 파일 묶음" : node->isDir ? @"폴더" : @"파일";
+    NSString* kind = node->isAggregate ? L(@"작은 파일 묶음") : node->isDir ? L(@"폴더") : L(@"파일");
     _status.stringValue = [NSString stringWithFormat:@"%@ — %@ (%.1f%%) · %@", CUStr(node->path()), CUBytes(node->size), pct, kind];
 }
 
@@ -397,7 +397,8 @@
         ]];
     }
     broomservice::DiskNode* n = _current->children[(size_t)row].get();
-    cell.textField.stringValue = CUStr(n->name);
+    cell.textField.stringValue = n->isAggregate ? [NSString stringWithFormat:L(@"작은 파일 %llu개"), (unsigned long long)n->fileCount]
+                                               : CUStr(n->name);
     cell.imageView.image = n->isAggregate ? CUSymbol(@"doc.on.doc", 13)
                            : n->isDir     ? CUSymbol(@"folder.fill", 13)
                                           : CUSymbol(@"doc", 13);
@@ -439,15 +440,15 @@
     NSMenu* menu = [NSMenu new];
     NSValue* ref = [NSValue valueWithPointer:node];
     if (node->isDir) {
-        NSMenuItem* open = [menu addItemWithTitle:@"열기" action:@selector(menuOpen:) keyEquivalent:@""];
+        NSMenuItem* open = [menu addItemWithTitle:L(@"열기") action:@selector(menuOpen:) keyEquivalent:@""];
         open.target = self;
         open.representedObject = ref;
     }
-    NSMenuItem* reveal = [menu addItemWithTitle:@"Finder에서 보기" action:@selector(menuReveal:) keyEquivalent:@""];
+    NSMenuItem* reveal = [menu addItemWithTitle:L(@"Finder에서 보기") action:@selector(menuReveal:) keyEquivalent:@""];
     reveal.target = self;
     reveal.representedObject = ref;
     [menu addItem:NSMenuItem.separatorItem];
-    NSMenuItem* trash = [menu addItemWithTitle:@"휴지통으로 이동…" action:@selector(menuTrash:) keyEquivalent:@""];
+    NSMenuItem* trash = [menu addItemWithTitle:L(@"휴지통으로 이동…") action:@selector(menuTrash:) keyEquivalent:@""];
     trash.target = self;
     trash.representedObject = ref;
     return menu;
@@ -466,16 +467,16 @@
     auto* node = (broomservice::DiskNode*)[item.representedObject pointerValue];
     if (!node->parent) return;
     NSString* path = CUStr(node->path());
-    NSString* msg = [NSString stringWithFormat:@"%@\n\n%@를 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.",
+    NSString* msg = [NSString stringWithFormat:L(@"%@\n\n%@를 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다."),
                                               path, CUBytes(node->size)];
-    if (!CUConfirm(self.view.window, @"휴지통으로 옮길까요?", msg, @"휴지통으로 이동", nil)) return;
+    if (!CUConfirm(self.view.window, L(@"휴지통으로 옮길까요?"), msg, L(@"휴지통으로 이동"), nil)) return;
 
     __weak DiskViewController* weakSelf = self;
     CURecycle(@[ [NSURL fileURLWithPath:path] ], @"디스크 용량", @{path : @(node->size)}, ^(NSArray<NSURL*>* trashed, NSError* error) {
       DiskViewController* s = weakSelf;
       if (!s) return;
       if (trashed.count == 0) {
-          CUInfo(s.view.window, @"휴지통으로 옮기지 못했습니다", error.localizedDescription);
+          CUInfo(s.view.window, L(@"휴지통으로 옮기지 못했습니다"), error.localizedDescription);
           return;
       }
       broomservice::DiskNode* parent = node->parent;
@@ -485,7 +486,7 @@
       node->removeFromParent();
       [s showNode:s->_current];
       [s updateVolumeInfo];
-      s->_status.stringValue = [NSString stringWithFormat:@"휴지통으로 옮김: %@", path];
+      s->_status.stringValue = [NSString stringWithFormat:L(@"휴지통으로 옮김: %@"), path];
     });
 }
 

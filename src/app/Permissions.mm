@@ -127,13 +127,13 @@ NSModalResponse runAlert(NSString* title, NSString* message, NSString* symbol, N
 }
 
 NSString* settingsPath(CUPermission p) {
-    return p == CUPermissionAutomation ? @"시스템 설정 › 개인정보 보호 및 보안 › 자동화에서 BroomService 아래의 \"System Events\""
-                                       : [NSString stringWithFormat:@"시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더에서 BroomService 아래의 \"%@\"", kInfo[p].name];
+    return p == CUPermissionAutomation ? L(@"시스템 설정 › 개인정보 보호 및 보안 › 자동화에서 BroomService 아래의 \"System Events\"")
+                                       : [NSString stringWithFormat:L(@"시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더에서 BroomService 아래의 \"%@\""), L(kInfo[p].name)];
 }
 
 }  // namespace
 
-NSString* CUPermissionName(CUPermission permission) { return kInfo[permission].name; }
+NSString* CUPermissionName(CUPermission permission) { return L(kInfo[permission].name); }
 
 CUPermissionChoice CUPermissionGetChoice(CUPermission permission) {
     return (CUPermissionChoice)[NSUserDefaults.standardUserDefaults integerForKey:defaultsKey(permission)];
@@ -184,10 +184,10 @@ static void checkAllowed(NSArray<NSNumber*>* list, NSUInteger index, void (^comp
             return;
         }
         NSModalResponse r = runAlert(
-            [NSString stringWithFormat:@"%@ 권한이 macOS에서 꺼져 있습니다", kInfo[p].name],
-            [NSString stringWithFormat:@"BroomService에서는 허용으로 정했지만 macOS가 접근을 막고 있습니다.\n\n%@ 항목을 켜면 다음 스캔부터 적용됩니다.",
+            [NSString stringWithFormat:L(@"%@ 권한이 macOS에서 꺼져 있습니다"), L(kInfo[p].name)],
+            [NSString stringWithFormat:L(@"BroomService에서는 허용으로 정했지만 macOS가 접근을 막고 있습니다.\n\n%@ 항목을 켜면 다음 스캔부터 적용됩니다."),
                                        settingsPath(p)],
-            kInfo[p].symbol, @[ @"시스템 설정 열기", @"이번에는 빼고 계속", @"취소" ]);
+            kInfo[p].symbol, @[ L(@"시스템 설정 열기"), L(@"이번에는 빼고 계속"), L(@"취소") ]);
         if (r == NSAlertFirstButtonReturn) {
             CUOpenPermissionSettings(p);
             completion(NO);
@@ -221,12 +221,12 @@ static void askNext(NSArray<NSNumber*>* list, NSUInteger index, void (^completio
             return;
         case CUPermissionUndecided: break;
     }
-    NSString* exclude = p == CUPermissionAutomation ? @"사용하지 않으면 로그인 항목 목록만 빠집니다." : @"제외하면 이 위치는 스캔하지 않습니다.";
+    NSString* exclude = p == CUPermissionAutomation ? L(@"사용하지 않으면 로그인 항목 목록만 빠집니다.") : L(@"제외하면 이 위치는 스캔하지 않습니다.");
     NSModalResponse r = runAlert(
-        kInfo[p].question,
-        [NSString stringWithFormat:@"%@\n\n허용하면 macOS가 확인 창을 한 번 띄울 수 있습니다. %@\n앱 메뉴 › 권한 확인…에서 언제든 바꿀 수 있습니다.",
-                                   kInfo[p].reason, exclude],
-        kInfo[p].symbol, @[ @"허용", p == CUPermissionAutomation ? @"사용 안 함" : @"제외", @"취소" ]);
+        L(kInfo[p].question),
+        [NSString stringWithFormat:L(@"%@\n\n허용하면 macOS가 확인 창을 한 번 띄울 수 있습니다. %@\n앱 메뉴 › 권한 확인…에서 언제든 바꿀 수 있습니다."),
+                                   L(kInfo[p].reason), exclude],
+        kInfo[p].symbol, @[ L(@"허용"), p == CUPermissionAutomation ? L(@"사용 안 함") : L(@"제외"), L(@"취소") ]);
     if (r == NSAlertFirstButtonReturn) {
         CUPermissionSetChoice(p, CUPermissionAllow);
         checkAllowed(list, index, completion);
@@ -262,7 +262,7 @@ void CURequestPermissions(NSWindow* window, NSArray<NSNumber*>* permissions, voi
                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
-    w.title = @"권한 확인";
+    w.title = L(@"권한 확인");
     w.releasedWhenClosed = NO;
     if ((self = [super initWithWindow:w])) {
         [self build];
@@ -280,8 +280,8 @@ void CURequestPermissions(NSWindow* window, NSArray<NSNumber*>* permissions, voi
     _settingsButtons = [NSMutableArray array];
     NSMutableArray<NSView*>* views = [NSMutableArray array];
 
-    NSTextField* intro = CULabel(@"권한마다 허용할지, 스캔에서 제외할지 직접 정하세요. 정하지 않은 권한은 스캔할 때 하나씩 묻습니다. "
-                                 @"사진 보관함은 언제나 스캔하지 않습니다.",
+    NSTextField* intro = CULabel(L(@"권한마다 허용할지, 스캔에서 제외할지 직접 정하세요. 정하지 않은 권한은 스캔할 때 하나씩 묻습니다. "
+                                 @"사진 보관함은 언제나 스캔하지 않습니다."),
                                  12, NSFontWeightRegular, NSColor.secondaryLabelColor);
     intro.maximumNumberOfLines = 3;
     intro.lineBreakMode = NSLineBreakByWordWrapping;
@@ -293,19 +293,19 @@ void CURequestPermissions(NSWindow* window, NSArray<NSNumber*>* permissions, voi
         NSImageView* icon = [NSImageView imageViewWithImage:CUSymbol(kInfo[p].symbol, 18)];
         icon.translatesAutoresizingMaskIntoConstraints = NO;
         [icon.widthAnchor constraintEqualToConstant:26].active = YES;
-        NSTextField* name = CULabel(kInfo[p].name, 13, NSFontWeightSemibold, nil);
+        NSTextField* name = CULabel(L(kInfo[p].name), 13, NSFontWeightSemibold, nil);
         NSTextField* status = CULabel(@"", 11, NSFontWeightMedium, NSColor.secondaryLabelColor);
-        NSTextField* desc = CULabel(kInfo[p].reason, 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
+        NSTextField* desc = CULabel(L(kInfo[p].reason), 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
         desc.maximumNumberOfLines = 2;
         desc.lineBreakMode = NSLineBreakByWordWrapping;
         [desc.widthAnchor constraintEqualToConstant:300].active = YES;
 
-        NSButton* settings = CUButton(@"설정 열기", self, @selector(openSettings:));
+        NSButton* settings = CUButton(L(@"설정 열기"), self, @selector(openSettings:));
         settings.controlSize = NSControlSizeSmall;
         settings.font = [NSFont systemFontOfSize:11];
         settings.tag = p;
         NSSegmentedControl* choice =
-            [NSSegmentedControl segmentedControlWithLabels:@[ @"허용", p == CUPermissionAutomation ? @"사용 안 함" : @"제외" ]
+            [NSSegmentedControl segmentedControlWithLabels:@[ L(@"허용"), p == CUPermissionAutomation ? L(@"사용 안 함") : L(@"제외") ]
                                               trackingMode:NSSegmentSwitchTrackingSelectOne
                                                     target:self
                                                     action:@selector(choiceChanged:)];
@@ -351,9 +351,9 @@ void CURequestPermissions(NSWindow* window, NSArray<NSNumber*>* permissions, voi
         _choices[i].selectedSegment = c == CUPermissionAllow ? 0 : c == CUPermissionExclude ? 1 : -1;
         _settingsButtons[i].hidden = YES;
         _statusLabels[i].textColor = NSColor.secondaryLabelColor;
-        _statusLabels[i].stringValue = c == CUPermissionAllow     ? @"확인 중…"
-                                       : c == CUPermissionExclude ? (i == CUPermissionAutomation ? @"사용 안 함" : @"스캔에서 제외")
-                                                                  : @"아직 정하지 않음";
+        _statusLabels[i].stringValue = c == CUPermissionAllow     ? L(@"확인 중…")
+                                       : c == CUPermissionExclude ? (i == CUPermissionAutomation ? L(@"사용 안 함") : L(@"스캔에서 제외"))
+                                                                  : L(@"아직 정하지 않음");
     }
     __weak PermissionsWindowController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -363,7 +363,7 @@ void CURequestPermissions(NSWindow* window, NSArray<NSNumber*>* permissions, voi
           dispatch_async(dispatch_get_main_queue(), ^{
             PermissionsWindowController* s = weakSelf;
             if (!s || s->_generation != generation) return;
-            s->_statusLabels[i].stringValue = ok ? @"허용됨" : @"macOS에서 꺼짐";
+            s->_statusLabels[i].stringValue = ok ? L(@"허용됨") : L(@"macOS에서 꺼짐");
             s->_statusLabels[i].textColor = ok ? NSColor.systemGreenColor : NSColor.systemOrangeColor;
             s->_settingsButtons[i].hidden = ok;
           });

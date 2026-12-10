@@ -62,8 +62,12 @@ set(APP_SOURCES
   src/app/IgnoreList.mm
   src/app/AppUpdate.mm
 )
-add_executable(BroomService MACOSX_BUNDLE ${APP_SOURCES} resources/AppIcon.icns)
+set(APP_STRINGS_EN resources/en.lproj/Localizable.strings resources/en.lproj/InfoPlist.strings)
+set(APP_STRINGS_KO resources/ko.lproj/Localizable.strings)
+add_executable(BroomService MACOSX_BUNDLE ${APP_SOURCES} resources/AppIcon.icns ${APP_STRINGS_EN} ${APP_STRINGS_KO})
 set_source_files_properties(resources/AppIcon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+set_source_files_properties(${APP_STRINGS_EN} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/en.lproj)
+set_source_files_properties(${APP_STRINGS_KO} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/ko.lproj)
 set_target_properties(BroomService PROPERTIES
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/resources/Info.plist
 )

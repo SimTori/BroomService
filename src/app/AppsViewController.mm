@@ -109,16 +109,16 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
     NSView* root = [NSView new];
 
-    NSTextField* title = CULabel(@"앱 정리", 24, NSFontWeightBold, nil);
-    _hint = CULabel(@"오래 사용하지 않은 앱과 업데이트, 삭제된 앱이 남긴 파일을 찾아 정리합니다.", 12,
+    NSTextField* title = CULabel(L(@"앱 정리"), 24, NSFontWeightBold, nil);
+    _hint = CULabel(L(@"오래 사용하지 않은 앱과 업데이트, 삭제된 앱이 남긴 파일을 찾아 정리합니다."), 12,
                     NSFontWeightRegular, NSColor.secondaryLabelColor);
 
-    _scanButton = CUPrimaryButton(@"스캔", self, @selector(scanOrStop:));
+    _scanButton = CUPrimaryButton(L(@"스캔"), self, @selector(scanOrStop:));
     _scanButton.image = CUSymbol(@"magnifyingglass", 12);
     _scanButton.imagePosition = NSImageLeading;
     _scanButton.controlSize = NSControlSizeLarge;
 
-    _segment = [NSSegmentedControl segmentedControlWithLabels:@[ @"앱", @"업데이트", @"찌꺼기 파일" ]
+    _segment = [NSSegmentedControl segmentedControlWithLabels:@[ L(@"앱"), L(@"업데이트"), L(@"찌꺼기 파일") ]
                                                  trackingMode:NSSegmentSwitchTrackingSelectOne
                                                        target:self
                                                        action:@selector(modeChanged:)];
@@ -129,8 +129,8 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
     _filterPopup = [NSPopUpButton new];
     _filterPopup.translatesAutoresizingMaskIntoConstraints = NO;
-    [_filterPopup addItemsWithTitles:@[ @"모든 앱", @"30일 이상 미사용", @"90일 이상 미사용", @"180일 이상 미사용",
-                                        @"1년 이상 미사용" ]];
+    [_filterPopup addItemsWithTitles:@[ L(@"모든 앱"), L(@"30일 이상 미사용"), L(@"90일 이상 미사용"), L(@"180일 이상 미사용"),
+                                        L(@"1년 이상 미사용") ]];
     _filterPopup.target = self;
     _filterPopup.action = @selector(filterChanged:);
 
@@ -171,7 +171,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     NSImageView* emptyIcon = [NSImageView imageViewWithImage:CUSymbol(@"sparkles", 44)];
     emptyIcon.contentTintColor = NSColor.tertiaryLabelColor;
     emptyIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _emptyLabel = CULabel(@"스캔 버튼을 눌러 설치된 앱을 확인하세요.", 14, NSFontWeightMedium,
+    _emptyLabel = CULabel(L(@"스캔 버튼을 눌러 설치된 앱을 확인하세요."), 14, NSFontWeightMedium,
                           NSColor.secondaryLabelColor);
     _emptyLabel.alignment = NSTextAlignmentCenter;
     NSStackView* emptyStack = CUVStack(@[ emptyIcon, _emptyLabel ], 12);
@@ -184,11 +184,11 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
     // 하단 바
     _summary = CULabel(@"", 12, NSFontWeightMedium, nil);
-    _selectAllButton = CUButton(@"모두 선택", self, @selector(toggleSelectAll:));
-    NSButton* reveal = CUButton(@"Finder에서 보기", self, @selector(revealSelected:));
-    _actionButton = CUPrimaryButton(@"선택한 앱 제거", self, @selector(performAction:));
-    _ignoreButton = CUButton(@"무시하기", self, @selector(ignoreChecked:));
-    _ignoreButton.toolTip = @"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.";
+    _selectAllButton = CUButton(L(@"모두 선택"), self, @selector(toggleSelectAll:));
+    NSButton* reveal = CUButton(L(@"Finder에서 보기"), self, @selector(revealSelected:));
+    _actionButton = CUPrimaryButton(L(@"선택한 앱 제거"), self, @selector(performAction:));
+    _ignoreButton = CUButton(L(@"무시하기"), self, @selector(ignoreChecked:));
+    _ignoreButton.toolTip = L(@"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.");
     NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAllButton, reveal, _ignoreButton, _actionButton ], 10);
 
     for (NSView* v in @[ header, toolbar, scroll, _emptyView, footer ]) [root addSubview:v];
@@ -250,7 +250,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     if (!paths.count) return;
     [CUIgnoreList.shared addPaths:paths place:[self placeForMode:_mode]];
     [self setBusy:NO
-           status:[NSString stringWithFormat:@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.",
+           status:[NSString stringWithFormat:L(@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다."),
                                              (unsigned long)paths.count]];
 }
 
@@ -295,22 +295,22 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     [_table addTableColumn:check];
     switch (_mode) {
         case AppsModeApps:
-            [_table addTableColumn:[self column:@"name" title:@"앱" width:330 sortKey:@"name"]];
-            [_table addTableColumn:[self column:@"lastUsed" title:@"마지막 사용" width:130 sortKey:@"lastUsed"]];
-            [_table addTableColumn:[self column:@"size" title:@"크기" width:100 sortKey:@"size"]];
-            [_table addTableColumn:[self column:@"status" title:@"상태" width:220 sortKey:nil]];
+            [_table addTableColumn:[self column:@"name" title:L(@"앱") width:330 sortKey:@"name"]];
+            [_table addTableColumn:[self column:@"lastUsed" title:L(@"마지막 사용") width:130 sortKey:@"lastUsed"]];
+            [_table addTableColumn:[self column:@"size" title:L(@"크기") width:100 sortKey:@"size"]];
+            [_table addTableColumn:[self column:@"status" title:L(@"상태") width:220 sortKey:nil]];
             break;
         case AppsModeUpdates:
-            [_table addTableColumn:[self column:@"name" title:@"앱" width:330 sortKey:@"name"]];
-            [_table addTableColumn:[self column:@"current" title:@"현재 버전" width:130 sortKey:nil]];
-            [_table addTableColumn:[self column:@"latest" title:@"최신 버전" width:150 sortKey:nil]];
-            [_table addTableColumn:[self column:@"source" title:@"업데이트 방법" width:140 sortKey:@"source"]];
+            [_table addTableColumn:[self column:@"name" title:L(@"앱") width:330 sortKey:@"name"]];
+            [_table addTableColumn:[self column:@"current" title:L(@"현재 버전") width:130 sortKey:nil]];
+            [_table addTableColumn:[self column:@"latest" title:L(@"최신 버전") width:150 sortKey:nil]];
+            [_table addTableColumn:[self column:@"source" title:L(@"업데이트 방법") width:140 sortKey:@"source"]];
             break;
         case AppsModeLeftovers:
-            [_table addTableColumn:[self column:@"name" title:@"항목" width:380 sortKey:@"name"]];
-            [_table addTableColumn:[self column:@"category" title:@"종류" width:120 sortKey:@"category"]];
-            [_table addTableColumn:[self column:@"size" title:@"크기" width:100 sortKey:@"size"]];
-            [_table addTableColumn:[self column:@"confidence" title:@"판단" width:140 sortKey:@"confidence"]];
+            [_table addTableColumn:[self column:@"name" title:L(@"항목") width:380 sortKey:@"name"]];
+            [_table addTableColumn:[self column:@"category" title:L(@"종류") width:120 sortKey:@"category"]];
+            [_table addTableColumn:[self column:@"size" title:L(@"크기") width:100 sortKey:@"size"]];
+            [_table addTableColumn:[self column:@"confidence" title:L(@"판단") width:140 sortKey:@"confidence"]];
             break;
     }
     [_table sizeLastColumnToFit];
@@ -379,23 +379,23 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
     // 세그먼트 제목에 개수 표시
     if (_hasScanned) {
-        [_segment setLabel:[NSString stringWithFormat:@"앱 %zu", [self visibleCount:AppsModeApps]] forSegment:0];
-        [_segment setLabel:_checkingUpdates ? @"업데이트 …"
-                                            : [NSString stringWithFormat:@"업데이트 %zu", [self visibleCount:AppsModeUpdates]]
+        [_segment setLabel:[NSString stringWithFormat:L(@"앱 %zu"), [self visibleCount:AppsModeApps]] forSegment:0];
+        [_segment setLabel:_checkingUpdates ? L(@"업데이트 …")
+                                            : [NSString stringWithFormat:L(@"업데이트 %zu"), [self visibleCount:AppsModeUpdates]]
                 forSegment:1];
-        [_segment setLabel:[NSString stringWithFormat:@"찌꺼기 파일 %zu", [self visibleCount:AppsModeLeftovers]] forSegment:2];
+        [_segment setLabel:[NSString stringWithFormat:L(@"찌꺼기 파일 %zu"), [self visibleCount:AppsModeLeftovers]] forSegment:2];
     }
 
     _filterPopup.hidden = _mode != AppsModeApps;
     _emptyView.hidden = !_rows.empty();
     if (!_hasScanned) {
-        _emptyLabel.stringValue = @"스캔 버튼을 눌러 설치된 앱을 확인하세요.";
+        _emptyLabel.stringValue = L(@"스캔 버튼을 눌러 설치된 앱을 확인하세요.");
     } else if (_mode == AppsModeUpdates && _checkingUpdates) {
-        _emptyLabel.stringValue = @"업데이트를 확인하는 중입니다…";
+        _emptyLabel.stringValue = L(@"업데이트를 확인하는 중입니다…");
     } else {
-        _emptyLabel.stringValue = _mode == AppsModeApps        ? @"조건에 맞는 앱이 없습니다."
-                                  : _mode == AppsModeUpdates ? @"모든 앱이 최신 버전입니다. 🎉"
-                                                             : @"남아 있는 찌꺼기 파일이 없습니다. ✨";
+        _emptyLabel.stringValue = _mode == AppsModeApps        ? L(@"조건에 맞는 앱이 없습니다.")
+                                  : _mode == AppsModeUpdates ? L(@"모든 앱이 최신 버전입니다. 🎉")
+                                                             : L(@"남아 있는 찌꺼기 파일이 없습니다. ✨");
     }
     [self updateFooter];
 }
@@ -420,19 +420,19 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     }
     switch (_mode) {
         case AppsModeApps:
-            _actionButton.title = @"선택한 앱 제거";
-            _summary.stringValue = count ? [NSString stringWithFormat:@"%zu개 선택 · %@ (관련 파일 별도)", count, CUBytes(bytes)]
-                                         : @"제거할 앱을 선택하세요. 관련 설정·캐시 파일도 함께 정리됩니다.";
+            _actionButton.title = L(@"선택한 앱 제거");
+            _summary.stringValue = count ? [NSString stringWithFormat:L(@"%zu개 선택 · %@ (관련 파일 별도)"), count, CUBytes(bytes)]
+                                         : L(@"제거할 앱을 선택하세요. 관련 설정·캐시 파일도 함께 정리됩니다.");
             break;
         case AppsModeUpdates:
-            _actionButton.title = @"선택한 앱 업데이트";
-            _summary.stringValue = count ? [NSString stringWithFormat:@"%zu개 선택", count]
-                                         : @"업데이트할 앱을 선택하세요.";
+            _actionButton.title = L(@"선택한 앱 업데이트");
+            _summary.stringValue = count ? [NSString stringWithFormat:L(@"%zu개 선택"), count]
+                                         : L(@"업데이트할 앱을 선택하세요.");
             break;
         case AppsModeLeftovers:
-            _actionButton.title = @"휴지통으로 이동";
-            _summary.stringValue = count ? [NSString stringWithFormat:@"%zu개 선택 · %@ 확보 가능", count, CUBytes(bytes)]
-                                         : @"정리할 항목을 선택하세요.";
+            _actionButton.title = L(@"휴지통으로 이동");
+            _summary.stringValue = count ? [NSString stringWithFormat:L(@"%zu개 선택 · %@ 확보 가능"), count, CUBytes(bytes)]
+                                         : L(@"정리할 항목을 선택하세요.");
             break;
     }
     _actionButton.enabled = count > 0 && !_scanning;
@@ -440,7 +440,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     _ignoreButton.enabled = count > 0 && !_scanning;
     _selectAllButton.enabled = !_rows.empty();
     BOOL busy = _scanning || _checkingUpdates;
-    _scanButton.title = busy ? @"중지" : (_hasScanned ? @"다시 스캔" : @"스캔");
+    _scanButton.title = busy ? L(@"중지") : (_hasScanned ? L(@"다시 스캔") : L(@"스캔"));
     _scanButton.image = CUSymbol(busy ? @"stop.fill" : @"magnifyingglass", 12);
 }
 
@@ -541,9 +541,9 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
             for (const auto& u : _updates)
                 if (u.appPath == a.path)
                     return [self textCell:tv
-                                     text:[NSString stringWithFormat:@"↑ %@ 업데이트", CUStr(u.latestVersion)]
+                                     text:[NSString stringWithFormat:L(@"↑ %@ 업데이트"), CUStr(u.latestVersion)]
                                     color:NSColor.systemBlueColor];
-            NSString* s = !isRemovable(a) ? @"시스템 앱" : a.fromAppStore ? @"App Store" : @"";
+            NSString* s = !isRemovable(a) ? L(@"시스템 앱") : a.fromAppStore ? @"App Store" : @"";
             return [self textCell:tv text:s color:NSColor.secondaryLabelColor];
         }
     } else if (_mode == AppsModeUpdates) {
@@ -558,7 +558,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         }
         if ([ident isEqualToString:@"current"]) return [self textCell:tv text:CUStr(u.currentVersion) color:NSColor.secondaryLabelColor];
         if ([ident isEqualToString:@"latest"]) return [self textCell:tv text:CUStr(u.latestVersion) color:NSColor.systemBlueColor];
-        if ([ident isEqualToString:@"source"]) return [self textCell:tv text:CUStr(broomservice::sourceName(u.source)) color:nil];
+        if ([ident isEqualToString:@"source"]) return [self textCell:tv text:CULStr(broomservice::sourceName(u.source)) color:nil];
     } else {
         const auto& l = _leftovers[idx];
         if ([ident isEqualToString:@"name"]) {
@@ -571,12 +571,12 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
             cell.detailField.stringValue = p;
             return cell;
         }
-        if ([ident isEqualToString:@"category"]) return [self textCell:tv text:CUStr(l.category) color:nil];
+        if ([ident isEqualToString:@"category"]) return [self textCell:tv text:CULStr(l.category) color:nil];
         if ([ident isEqualToString:@"size"]) return [self textCell:tv text:CUBytes(l.sizeBytes) color:nil];
         if ([ident isEqualToString:@"confidence"]) {
             BOOL high = l.confidence == broomservice::Leftover::Confidence::High;
             return [self textCell:tv
-                             text:high ? @"삭제된 앱" : @"같은 개발사 앱 있음"
+                             text:high ? L(@"삭제된 앱") : L(@"같은 개발사 앱 있음")
                             color:high ? NSColor.systemGreenColor : NSColor.systemOrangeColor];
         }
     }
@@ -655,10 +655,10 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 - (void)menuNeedsUpdate:(NSMenu*)menu {
     [menu removeAllItems];
     if (_table.clickedRow < 0) return;
-    [menu addItemWithTitle:@"Finder에서 보기" action:@selector(revealClicked:) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:L(@"Finder에서 보기") action:@selector(revealClicked:) keyEquivalent:@""].target = self;
     if (!_scanning) {
         [menu addItem:NSMenuItem.separatorItem];
-        [menu addItemWithTitle:@"무시하기" action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
+        [menu addItemWithTitle:L(@"무시하기") action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
     }
 }
 
@@ -687,7 +687,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     BOOL wasScanning = _scanning;
     _scanning = NO;
     _checkingUpdates = NO;
-    [self setBusy:NO status:wasScanning ? @"스캔을 중지했습니다." : @"업데이트 확인을 중지했습니다."];
+    [self setBusy:NO status:wasScanning ? L(@"스캔을 중지했습니다.") : L(@"업데이트 확인을 중지했습니다.")];
     [self refresh];
 }
 
@@ -698,7 +698,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     _cancel = cancel;
     _checkingUpdates = NO;
     _scanning = YES;
-    [self setBusy:YES status:@"앱을 찾는 중…"];
+    [self setBusy:YES status:L(@"앱을 찾는 중…")];
     [self updateFooter];
 
     std::vector<std::string> running;
@@ -711,7 +711,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
       result->apps = broomservice::scanApplications(broomservice::userAppRoots(), true, [weakSelf, cancel](size_t done, size_t total) {
           dispatch_async(dispatch_get_main_queue(), ^{
             AppsViewController* s = weakSelf;
-            if (s && !cancel->load()) s->_status.stringValue = [NSString stringWithFormat:@"앱 분석 중… %zu / %zu", done, total];
+            if (s && !cancel->load()) s->_status.stringValue = [NSString stringWithFormat:L(@"앱 분석 중… %zu / %zu"), done, total];
           });
       }, cancel.get());
       if (cancel->load()) return;
@@ -720,7 +720,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
       dispatch_async(dispatch_get_main_queue(), ^{
         AppsViewController* s = weakSelf;
-        if (s && !cancel->load()) s->_status.stringValue = @"찌꺼기 파일을 찾는 중…";
+        if (s && !cancel->load()) s->_status.stringValue = L(@"찌꺼기 파일을 찾는 중…");
       });
       broomservice::InstalledIndex index;
       for (const auto& a : result->apps) index.add(a);
@@ -750,7 +750,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
 - (void)startUpdateCheck:(std::shared_ptr<std::atomic<bool>>)cancel {
     _checkingUpdates = YES;
-    [self setBusy:YES status:@"업데이트 확인 중…"];
+    [self setBusy:YES status:L(@"업데이트 확인 중…")];
     [self refresh];
     auto apps = std::make_shared<std::vector<broomservice::AppInfo>>(_apps);
     __weak AppsViewController* weakSelf = self;
@@ -766,7 +766,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         uint64_t leftoverBytes = 0;
         for (const auto& l : s->_leftovers) leftoverBytes += l.sizeBytes;
         [s setBusy:NO
-            status:[NSString stringWithFormat:@"앱 %zu개 · 업데이트 %zu개 · 찌꺼기 %@", s->_apps.size(),
+            status:[NSString stringWithFormat:L(@"앱 %zu개 · 업데이트 %zu개 · 찌꺼기 %@"), s->_apps.size(),
                                               s->_updates.size(), CUBytes(leftoverBytes)]];
         [s refresh];
       });
@@ -797,13 +797,13 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         selected.push_back(a);
     }
     if (running.count) {
-        CUInfo(self.view.window, @"실행 중인 앱은 제거할 수 없습니다",
-               [NSString stringWithFormat:@"먼저 다음 앱을 종료하세요:\n%@", [running componentsJoinedByString:@", "]]);
+        CUInfo(self.view.window, L(@"실행 중인 앱은 제거할 수 없습니다"),
+               [NSString stringWithFormat:L(@"먼저 다음 앱을 종료하세요:\n%@"), [running componentsJoinedByString:@", "]]);
         return;
     }
     if (selected.empty()) return;
 
-    [self setBusy:YES status:@"관련 파일을 찾는 중…"];
+    [self setBusy:YES status:L(@"관련 파일을 찾는 중…")];
     auto apps = std::make_shared<std::vector<broomservice::AppInfo>>(std::move(selected));
     __weak AppsViewController* weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -837,10 +837,10 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         [details appendFormat:@"%@  %@\n", CUBytes(r.sizeBytes), CUStr(r.path)];
         [urls addObject:[NSURL fileURLWithPath:CUStr(r.path)]];
     }
-    NSString* message = [NSString stringWithFormat:@"앱 %zu개와 관련 파일 %zu개(총 %@)를 휴지통으로 옮깁니다.\n"
-                                                    @"휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다.",
+    NSString* message = [NSString stringWithFormat:L(@"앱 %zu개와 관련 파일 %zu개(총 %@)를 휴지통으로 옮깁니다.\n"
+                                                    @"휴지통을 비우기 전까지는 \"정리 기록\"에서 되돌릴 수 있습니다."),
                                                    apps.size(), related.size(), CUBytes(total)];
-    if (!CUConfirm(self.view.window, @"선택한 앱을 제거할까요?", message, @"휴지통으로 이동", details)) return;
+    if (!CUConfirm(self.view.window, L(@"선택한 앱을 제거할까요?"), message, L(@"휴지통으로 이동"), details)) return;
     [self recycle:urls sizes:sizes];
 }
 
@@ -857,14 +857,14 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         [urls addObject:[NSURL fileURLWithPath:CUStr(l.path)]];
         [details appendFormat:@"%@  %@\n", CUBytes(l.sizeBytes), CUStr(l.path)];
     }
-    NSString* message = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다.", (unsigned long)urls.count,
+    NSString* message = [NSString stringWithFormat:L(@"%lu개 항목(%@)을 휴지통으로 옮깁니다."), (unsigned long)urls.count,
                                                    CUBytes(total)];
-    if (!CUConfirm(self.view.window, @"찌꺼기 파일을 정리할까요?", message, @"휴지통으로 이동", details)) return;
+    if (!CUConfirm(self.view.window, L(@"찌꺼기 파일을 정리할까요?"), message, L(@"휴지통으로 이동"), details)) return;
     [self recycle:urls sizes:sizes];
 }
 
 - (void)recycle:(NSArray<NSURL*>*)urls sizes:(NSDictionary<NSString*, NSNumber*>*)sizes {
-    [self setBusy:YES status:@"휴지통으로 옮기는 중…"];
+    [self setBusy:YES status:L(@"휴지통으로 옮기는 중…")];
     __weak AppsViewController* weakSelf = self;
     CURecycle(urls, @"앱 정리", sizes, ^(NSArray<NSURL*>* trashed, NSError* error) {
       AppsViewController* s = weakSelf;
@@ -873,11 +873,11 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
       for (NSURL* u in trashed) gone.insert(CUStd(u.path));
       [s removeItemsWithPaths:gone];
       [s setBusy:NO
-          status:[NSString stringWithFormat:@"%lu개 항목을 휴지통으로 옮겼습니다.", (unsigned long)trashed.count]];
+          status:[NSString stringWithFormat:L(@"%lu개 항목을 휴지통으로 옮겼습니다."), (unsigned long)trashed.count]];
       if (error && trashed.count < urls.count) {
-          CUInfo(s.view.window, @"일부 항목을 옮기지 못했습니다",
-                 [NSString stringWithFormat:@"%@\n\n권한이 필요한 항목은 Finder에서 직접 삭제하세요. "
-                                            @"(앱 메뉴 › 권한 확인…에서 BroomService이 쓰는 권한을 볼 수 있습니다.)",
+          CUInfo(s.view.window, L(@"일부 항목을 옮기지 못했습니다"),
+                 [NSString stringWithFormat:L(@"%@\n\n권한이 필요한 항목은 Finder에서 직접 삭제하세요. "
+                                            @"(앱 메뉴 › 권한 확인…에서 BroomService이 쓰는 권한을 볼 수 있습니다.)"),
                                             error.localizedDescription]);
       }
     });
@@ -933,8 +933,8 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     if (casks.count) {
         std::string brew = broomservice::findBrew();
         NSString* script = [NSString
-            stringWithFormat:@"#!/bin/zsh\necho 'BroomService: Homebrew 앱 업데이트'\n'%@' upgrade --cask %@\necho\necho "
-                             @"'완료되었습니다. 이 창은 닫아도 됩니다.'\n",
+            stringWithFormat:L(@"#!/bin/zsh\necho 'BroomService: Homebrew 앱 업데이트'\n'%@' upgrade --cask %@\necho\necho "
+                             @"'완료되었습니다. 이 창은 닫아도 됩니다.'\n"),
                              CUStr(brew), [casks componentsJoinedByString:@" "]];
         NSString* path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"broomservice-brew-upgrade.command"];
         [script writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
@@ -943,14 +943,14 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     }
 
     NSMutableArray<NSString*>* parts = [NSMutableArray array];
-    if (casks.count) [parts addObject:[NSString stringWithFormat:@"Homebrew %lu개는 터미널에서 업데이트 중", (unsigned long)casks.count]];
-    if (opened.count) [parts addObject:[NSString stringWithFormat:@"%lu개 앱/스토어 페이지를 열었습니다", (unsigned long)opened.count]];
+    if (casks.count) [parts addObject:[NSString stringWithFormat:L(@"Homebrew %lu개는 터미널에서 업데이트 중"), (unsigned long)casks.count]];
+    if (opened.count) [parts addObject:[NSString stringWithFormat:L(@"%lu개 앱/스토어 페이지를 열었습니다"), (unsigned long)opened.count]];
     [self setBusy:NO status:[parts componentsJoinedByString:@" · "]];
     if (opened.count) {
-        CUInfo(self.view.window, @"업데이트를 시작했습니다",
-               @"App Store 앱은 열린 스토어 페이지에서 '업데이트'를 누르세요.\n"
+        CUInfo(self.view.window, L(@"업데이트를 시작했습니다"),
+               L(@"App Store 앱은 열린 스토어 페이지에서 '업데이트'를 누르세요.\n"
                @"그 밖의 앱은 실행된 앱의 메뉴에서 '업데이트 확인…'을 선택하세요.\n"
-               @"업데이트 후 다시 스캔하면 목록이 갱신됩니다.");
+               @"업데이트 후 다시 스캔하면 목록이 갱신됩니다."));
     }
 }
 

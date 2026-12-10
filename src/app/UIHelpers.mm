@@ -6,6 +6,34 @@
 
 #include "Util.hpp"
 
+NSString* CULocalized(NSString* korean) {
+    if (!korean.length) return korean ?: @"";
+    return [NSBundle.mainBundle localizedStringForKey:korean value:korean table:nil];
+}
+
+NSDateFormatter* CUDateFormatter(NSString* dateTemplate) {
+    NSString* lang = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"ko";
+    NSLocale* locale = [NSLocale localeWithLocaleIdentifier:[lang isEqualToString:@"en"] ? @"en_US" : @"ko_KR"];
+    NSDateFormatter* f = [NSDateFormatter new];
+    f.locale = locale;
+    f.dateFormat = [NSDateFormatter dateFormatFromTemplate:dateTemplate options:0 locale:locale];
+    return f;
+}
+
+NSString* CUAppLanguage(void) {
+    NSArray* langs = [NSUserDefaults.standardUserDefaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    NSString* first = [langs isKindOfClass:NSArray.class] ? langs.firstObject : nil;
+    if (!first) return nil;
+    return [first hasPrefix:@"en"] ? @"en" : [first hasPrefix:@"ko"] ? @"ko" : nil;
+}
+
+void CUSetAppLanguage(NSString* language) {
+    if (language)
+        [NSUserDefaults.standardUserDefaults setObject:@[ language ] forKey:@"AppleLanguages"];
+    else
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"AppleLanguages"];
+}
+
 NSString* CUStr(const std::string& s) {
     NSString* str = [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding];
     return str ?: @"";
@@ -13,17 +41,22 @@ NSString* CUStr(const std::string& s) {
 
 std::string CUStd(NSString* s) { return s ? std::string(s.UTF8String) : std::string(); }
 
+NSString* CULStr(const std::string& s) { return L(CUStr(s)); }
+
 NSString* CUBytes(uint64_t bytes) { return CUStr(broomservice::formatBytes(bytes)); }
 NSString* CUMemory(uint64_t bytes) { return CUStr(broomservice::formatMemory(bytes)); }
 
 NSString* CURelativeDate(int64_t unixTime) {
-    if (unixTime <= 0) return @"기록 없음";
+    if (unixTime <= 0) return L(@"기록 없음");
     int64_t days = (static_cast<int64_t>(std::time(nullptr)) - unixTime) / 86400;
-    if (days <= 0) return @"오늘";
-    if (days == 1) return @"어제";
-    if (days < 31) return [NSString stringWithFormat:@"%lld일 전", days];
-    if (days < 365) return [NSString stringWithFormat:@"%lld개월 전", days / 30];
-    return [NSString stringWithFormat:@"%lld년 %lld개월 전", days / 365, (days % 365) / 30];
+    if (days <= 0) return L(@"오늘");
+    if (days == 1) return L(@"어제");
+    if (days < 31) return [NSString stringWithFormat:L(@"%lld일 전"), days];
+    if (days < 60) return L(@"1개월 전");
+    if (days < 365) return [NSString stringWithFormat:L(@"%lld개월 전"), days / 30];
+    int64_t years = days / 365, months = (days % 365) / 30;
+    if (months == 0) return years == 1 ? L(@"1년 전") : [NSString stringWithFormat:L(@"%lld년 전"), years];
+    return [NSString stringWithFormat:L(@"%lld년 %lld개월 전"), years, months];
 }
 
 NSTextField* CULabel(NSString* text, CGFloat size, NSFontWeight weight, NSColor* color) {
@@ -113,7 +146,7 @@ BOOL CUConfirm(NSWindow* window, NSString* title, NSString* message, NSString* c
     alert.informativeText = message ?: @"";
     alert.alertStyle = NSAlertStyleWarning;
     NSButton* ok = [alert addButtonWithTitle:confirmTitle];
-    [alert addButtonWithTitle:@"취소"];
+    [alert addButtonWithTitle:L(@"취소")];
     if (@available(macOS 11.0, *)) ok.hasDestructiveAction = YES;
 
     if (details.length) {
@@ -136,7 +169,7 @@ void CUInfo(NSWindow* window, NSString* title, NSString* message) {
     NSAlert* alert = [NSAlert new];
     alert.messageText = title;
     alert.informativeText = message ?: @"";
-    [alert addButtonWithTitle:@"확인"];
+    [alert addButtonWithTitle:L(@"확인")];
     if (window)
         [alert beginSheetModalForWindow:window completionHandler:nil];
     else

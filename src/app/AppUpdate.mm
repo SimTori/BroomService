@@ -1,5 +1,7 @@
 #import "AppUpdate.h"
 
+#import "UIHelpers.h"
+
 namespace {
 NSString* const kAutoCheckKey = @"update.autoCheck";
 NSString* const kLastCheckKey = @"update.lastCheck";
@@ -31,21 +33,19 @@ void showAlert(NSAlert* alert) {
 
 void showError(NSString* message) {
     NSAlert* alert = [NSAlert new];
-    alert.messageText = @"업데이트를 확인하지 못했습니다";
+    alert.messageText = L(@"업데이트를 확인하지 못했습니다");
     alert.informativeText = message;
     showAlert(alert);
 }
 
 void showNewVersion(const Release& r, BOOL automatic) {
-    NSDateFormatter* f = [NSDateFormatter new];
-    f.locale = [NSLocale localeWithLocaleIdentifier:@"ko_KR"];
-    f.dateFormat = @"yyyy년 M월 d일";
+    NSDateFormatter* f = CUDateFormatter(@"yMMMd");
     NSAlert* alert = [NSAlert new];
-    alert.messageText = [NSString stringWithFormat:@"BroomService %@이 나왔습니다", r.version];
-    alert.informativeText = [NSString stringWithFormat:@"지금 쓰는 버전은 %@입니다.%@\n\n"
-                                                       @"릴리스 페이지에서 내려받아 직접 설치하세요. BroomService가 대신 내려받거나 설치하지 않습니다.",
+    alert.messageText = [NSString stringWithFormat:L(@"BroomService %@이 나왔습니다"), r.version];
+    alert.informativeText = [NSString stringWithFormat:L(@"지금 쓰는 버전은 %@입니다.%@\n\n"
+                                                       @"릴리스 페이지에서 내려받아 직접 설치하세요. BroomService가 대신 내려받거나 설치하지 않습니다."),
                                                        currentVersion(),
-                                                       r.published ? [NSString stringWithFormat:@" (%@ 배포)", [f stringFromDate:r.published]] : @""];
+                                                       r.published ? [NSString stringWithFormat:L(@" (%@ 배포)"), [f stringFromDate:r.published]] : @""];
     if (r.notes.length) {
         NSScrollView* scroll = [NSTextView scrollableTextView];
         scroll.frame = NSMakeRect(0, 0, 440, 160);
@@ -55,9 +55,9 @@ void showNewVersion(const Release& r, BOOL automatic) {
         text.font = [NSFont systemFontOfSize:12];
         alert.accessoryView = scroll;
     }
-    [alert addButtonWithTitle:@"릴리스 페이지 열기"];
-    [alert addButtonWithTitle:@"나중에"];
-    if (automatic) [alert addButtonWithTitle:@"이 버전 건너뛰기"];
+    [alert addButtonWithTitle:L(@"릴리스 페이지 열기")];
+    [alert addButtonWithTitle:L(@"나중에")];
+    if (automatic) [alert addButtonWithTitle:L(@"이 버전 건너뛰기")];
     [NSApp activateIgnoringOtherApps:YES];
     NSModalResponse resp = [alert runModal];
     if (resp == NSAlertFirstButtonReturn && r.pageURL)
@@ -70,7 +70,7 @@ void showNewVersion(const Release& r, BOOL automatic) {
 void fetchLatest(void (^completion)(const Release* release, NSString* error)) {
     NSString* repo = repository();
     if (!repo.length) {
-        completion(nullptr, @"확인할 GitHub 저장소가 설정되어 있지 않습니다.");
+        completion(nullptr, L(@"확인할 GitHub 저장소가 설정되어 있지 않습니다."));
         return;
     }
     NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"https://api.github.com/repos/%@/releases/latest", repo]];
@@ -86,14 +86,14 @@ void fetchLatest(void (^completion)(const Release* release, NSString* error)) {
                   NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse*)response).statusCode : 0;
                   NSDictionary* json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
                   if (error) {
-                      message = [NSString stringWithFormat:@"인터넷 연결을 확인하세요.\n(%@)", error.localizedDescription];
+                      message = [NSString stringWithFormat:L(@"인터넷 연결을 확인하세요.\n(%@)"), error.localizedDescription];
                   } else if (status == 404) {
-                      message = @"아직 GitHub에 배포된 버전이 없습니다.";
+                      message = L(@"아직 GitHub에 배포된 버전이 없습니다.");
                   } else if (status == 403 || status == 429) {
-                      message = @"GitHub 요청 한도에 걸렸습니다. 잠시 뒤 다시 확인하세요.";
+                      message = L(@"GitHub 요청 한도에 걸렸습니다. 잠시 뒤 다시 확인하세요.");
                   } else if (status != 200 || ![json isKindOfClass:NSDictionary.class] ||
                              ![json[@"tag_name"] isKindOfClass:NSString.class]) {
-                      message = [NSString stringWithFormat:@"GitHub에서 알 수 없는 응답을 받았습니다 (HTTP %ld).", (long)status];
+                      message = [NSString stringWithFormat:L(@"GitHub에서 알 수 없는 응답을 받았습니다 (HTTP %ld)."), (long)status];
                   } else {
                       release.version = stripV(json[@"tag_name"]);
                       release.pageURL = [json[@"html_url"] isKindOfClass:NSString.class] ? json[@"html_url"] : nil;
@@ -141,8 +141,8 @@ void CUCheckForUpdateNow(void) {
           return;
       }
       NSAlert* alert = [NSAlert new];
-      alert.messageText = @"최신 버전입니다";
-      alert.informativeText = [NSString stringWithFormat:@"지금 쓰는 BroomService %@이 GitHub에 배포된 최신 버전입니다.", currentVersion()];
+      alert.messageText = L(@"최신 버전입니다");
+      alert.informativeText = [NSString stringWithFormat:L(@"지금 쓰는 BroomService %@이 GitHub에 배포된 최신 버전입니다."), currentVersion()];
       showAlert(alert);
     });
 }

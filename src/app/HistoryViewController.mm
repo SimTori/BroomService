@@ -12,7 +12,14 @@ NSString* tildePath(NSString* p) {
     return [p hasPrefix:home] ? [@"~" stringByAppendingString:[p substringFromIndex:home.length]] : p;
 }
 
+// 기록에 저장되는 출처 이름 (언어와 무관). 화면에는 번역해서 보여 준다.
 NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정리함", @"디스크 용량" ]; }
+
+NSArray<NSString*>* sourceFilterTitles() {
+    NSMutableArray* out = [NSMutableArray array];
+    for (NSString* s in sourceFilters()) [out addObject:L(s)];
+    return out;
+}
 }  // namespace
 
 @implementation HistoryViewController {
@@ -21,14 +28,12 @@ NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정�
 }
 
 - (void)loadView {
-    _panel = [[ReviewPanel alloc] initWithTitle:@"정리 기록"
-                                           hint:@"BroomService로 휴지통에 옮긴 항목입니다. 휴지통을 비우기 전까지는 Finder의 \"되돌려 놓기\"로 원래 위치에 돌려놓을 수 있습니다."
+    _panel = [[ReviewPanel alloc] initWithTitle:L(@"정리 기록")
+                                           hint:L(@"BroomService로 휴지통에 옮긴 항목입니다. 휴지통을 비우기 전까지는 Finder의 \"되돌려 놓기\"로 원래 위치에 돌려놓을 수 있습니다.")
                                        idleText:@""];
     _panel.hidesScanButton = YES;
     _panel.hasScanned = YES;
-    _dateFormatter = [NSDateFormatter new];
-    _dateFormatter.locale = [NSLocale localeWithLocaleIdentifier:@"ko_KR"];
-    _dateFormatter.dateFormat = @"yyyy년 M월 d일 a h:mm";
+    _dateFormatter = CUDateFormatter(@"yMMMdjmm");
 
     __weak HistoryViewController* weakSelf = self;
     _panel.onAction = ^(ReviewCategory* c, NSArray<ReviewItem*>* items, BOOL secondary) {
@@ -62,13 +67,13 @@ NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정�
     switch (state) {
         case CUHistoryItemInTrash:
             *color = NSColor.secondaryLabelColor;
-            return @"휴지통에 있음";
+            return L(@"휴지통에 있음");
         case CUHistoryItemBackInPlace:
             *color = NSColor.systemGreenColor;
-            return @"원래 위치에 있음";
+            return L(@"원래 위치에 있음");
         case CUHistoryItemGone:
             *color = NSColor.tertiaryLabelColor;
-            return @"휴지통에서 비워짐";
+            return L(@"휴지통에서 비워짐");
     }
 }
 
@@ -84,29 +89,29 @@ NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정�
 
     ReviewCategory* restorable = [ReviewCategory new];
     restorable.tag = kRestorable;
-    restorable.name = @"되돌릴 수 있음";
-    restorable.info = @"휴지통에 아직 있는 항목입니다. \"휴지통에서 보기\"를 누르면 Finder 휴지통에서 고른 항목이 선택됩니다. Finder에서 파일 › 되돌려 놓기(⌘⌫)로 원래 위치에 돌려놓으세요.";
-    restorable.nameColumnTitle = @"항목 · 원래 위치";
-    restorable.column1Title = @"크기";
-    restorable.column2Title = @"상태";
-    restorable.primaryAction = @"휴지통에서 보기";
-    restorable.secondaryAction = @"기록에서 지우기";
+    restorable.name = L(@"되돌릴 수 있음");
+    restorable.info = L(@"휴지통에 아직 있는 항목입니다. \"휴지통에서 보기\"를 누르면 Finder 휴지통에서 고른 항목이 선택됩니다. Finder에서 파일 › 되돌려 놓기(⌘⌫)로 원래 위치에 돌려놓으세요.");
+    restorable.nameColumnTitle = L(@"항목 · 원래 위치");
+    restorable.column1Title = L(@"크기");
+    restorable.column2Title = L(@"상태");
+    restorable.primaryAction = L(@"휴지통에서 보기");
+    restorable.secondaryAction = L(@"기록에서 지우기");
     restorable.secondaryNeedsSelection = YES;
-    restorable.filterTitles = sourceFilters();
+    restorable.filterTitles = sourceFilterTitles();
     restorable.filterIndex = filters[kRestorable];
-    restorable.emptyText = @"되돌릴 수 있는 항목이 없습니다.";
+    restorable.emptyText = L(@"되돌릴 수 있는 항목이 없습니다.");
 
     ReviewCategory* past = [ReviewCategory new];
     past.tag = kPast;
-    past.name = @"지난 기록";
-    past.info = @"원래 위치로 돌아왔거나 휴지통에서 비워진 항목입니다. 기록에서 지워도 파일에는 아무 영향이 없습니다.";
-    past.nameColumnTitle = @"항목 · 원래 위치";
-    past.column1Title = @"크기";
-    past.column2Title = @"상태";
-    past.primaryAction = @"기록에서 지우기";
-    past.filterTitles = sourceFilters();
+    past.name = L(@"지난 기록");
+    past.info = L(@"원래 위치로 돌아왔거나 휴지통에서 비워진 항목입니다. 기록에서 지워도 파일에는 아무 영향이 없습니다.");
+    past.nameColumnTitle = L(@"항목 · 원래 위치");
+    past.column1Title = L(@"크기");
+    past.column2Title = L(@"상태");
+    past.primaryAction = L(@"기록에서 지우기");
+    past.filterTitles = sourceFilterTitles();
     past.filterIndex = filters[kPast];
-    past.emptyText = @"지난 기록이 없습니다.";
+    past.emptyText = L(@"지난 기록이 없습니다.");
 
     NSMutableArray<ReviewItem*>* lists[2] = {[NSMutableArray array], [NSMutableArray array]};
     NSInteger group = 0;
@@ -143,9 +148,9 @@ NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정�
             ReviewItem* header = [ReviewItem new];
             header.header = YES;
             header.tag = group;
-            header.title = [NSString stringWithFormat:@"%@ · %@", [_dateFormatter stringFromDate:entry.date], entry.source];
+            header.title = [NSString stringWithFormat:@"%@ · %@", [_dateFormatter stringFromDate:entry.date], L(entry.source)];
             header.column1 = bytes[cat] ? CUBytes(bytes[cat]) : @"";
-            header.column2 = [NSString stringWithFormat:@"%lu개", (unsigned long)rows[cat].count];
+            header.column2 = [NSString stringWithFormat:L(@"%lu개"), (unsigned long)rows[cat].count];
             [lists[cat] addObject:header];
             [lists[cat] addObjectsFromArray:rows[cat]];
         }
@@ -177,22 +182,22 @@ NSArray<NSString*>* sourceFilters() { return @[ @"전체", @"앱 정리", @"정�
         if ([CUHistory stateOfItem:i] == CUHistoryItemInTrash) [urls addObject:[NSURL fileURLWithPath:i.trashedPath]];
     if (urls.count == 0) {
         [self rebuild];
-        _panel.status = @"고른 항목이 더 이상 휴지통에 없습니다.";
+        _panel.status = L(@"고른 항목이 더 이상 휴지통에 없습니다.");
         return;
     }
     [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:urls];
-    _panel.status = [NSString stringWithFormat:@"Finder 휴지통에서 %lu개 항목을 선택했습니다. 파일 › 되돌려 놓기(⌘⌫)로 원래 위치에 돌려놓을 수 있습니다.",
+    _panel.status = [NSString stringWithFormat:L(@"Finder 휴지통에서 %lu개 항목을 선택했습니다. 파일 › 되돌려 놓기(⌘⌫)로 원래 위치에 돌려놓을 수 있습니다."),
                                                (unsigned long)urls.count];
 }
 
 - (void)forget:(NSArray<CUHistoryItem*>*)items restorable:(BOOL)restorable {
     NSString* msg = restorable
-                        ? [NSString stringWithFormat:@"%lu개 항목을 기록에서 지웁니다. 파일은 휴지통에 그대로 남지만, 이 화면에서는 더 이상 되돌릴 수 없습니다.",
+                        ? [NSString stringWithFormat:L(@"%lu개 항목을 기록에서 지웁니다. 파일은 휴지통에 그대로 남지만, 이 화면에서는 더 이상 되돌릴 수 없습니다."),
                                                      (unsigned long)items.count]
-                        : [NSString stringWithFormat:@"%lu개 항목을 기록에서 지웁니다. 파일에는 아무 영향이 없습니다.", (unsigned long)items.count];
-    if (!CUConfirm(self.view.window, @"기록에서 지울까요?", msg, @"기록에서 지우기", nil)) return;
+                        : [NSString stringWithFormat:L(@"%lu개 항목을 기록에서 지웁니다. 파일에는 아무 영향이 없습니다."), (unsigned long)items.count];
+    if (!CUConfirm(self.view.window, L(@"기록에서 지울까요?"), msg, L(@"기록에서 지우기"), nil)) return;
     [CUHistory.shared forgetItems:items];
-    _panel.status = [NSString stringWithFormat:@"%lu개 항목을 기록에서 지웠습니다.", (unsigned long)items.count];
+    _panel.status = [NSString stringWithFormat:L(@"%lu개 항목을 기록에서 지웠습니다."), (unsigned long)items.count];
 }
 
 @end

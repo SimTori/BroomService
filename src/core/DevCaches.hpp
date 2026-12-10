@@ -10,7 +10,8 @@ namespace broomservice {
 // 개발 도구가 만들어 둔 캐시·빌드 산출물 하나
 struct DevCacheItem {
     std::string tool;   // 예: "Xcode", "Homebrew"
-    std::string label;  // 예: "DerivedData · MyApp-abcd"
+    std::string label;  // 예: "DerivedData" (고정 문구)
+    std::string child;  // 하위 항목 이름 (프로젝트, 버전 등), 없으면 ""
     std::string path;
     std::string note;   // 지우면 어떻게 되는지 짧게 (사실만)
     uint64_t size = 0;

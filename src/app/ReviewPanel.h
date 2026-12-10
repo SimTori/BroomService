@@ -36,6 +36,7 @@
 @property (nonatomic, strong) NSArray<ReviewItem*>* items;
 @property (nonatomic) NSInteger tag;
 @property (nonatomic) BOOL loading;  // 탭 제목에 개수 대신 "…" 표시
+@property (nonatomic, copy) NSString* identifier;  // 언어와 무관한 이름 (무시 목록 키). 없으면 name
 @property (nonatomic) BOOL ignorable;  // "무시하기"로 항목을 목록에서 숨길 수 있음 (무시 목록에서 되살림)
 - (NSArray<ReviewItem*>*)checkedItems;
 @end
@@ -50,6 +51,7 @@
 @property (nonatomic) BOOL scanning;   // YES면 스캔 버튼이 "중지"로 바뀐다
 @property (nonatomic) BOOL hasScanned;
 @property (nonatomic, copy) NSString* status;
+@property (nonatomic, copy) NSString* ignoreScope;  // 무시 목록 키의 화면 이름 (언어와 무관). 없으면 제목
 @property (nonatomic) BOOL hidesScanButton;  // 스캔이 필요 없는 페이지 (정리 기록)
 
 @property (nonatomic, copy) void (^onScan)(void);

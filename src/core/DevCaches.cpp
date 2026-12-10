@@ -73,10 +73,11 @@ std::vector<DevCacheItem> scanDevCaches(const std::atomic<bool>* cancel) {
         std::string root = home + "/" + loc.path;
         int64_t mtime = 0;
         if (isExcludedPath(root) || !isRealDirectory(root, &mtime)) continue;
-        auto add = [&](const std::string& path, const std::string& label, int64_t modified) {
+        auto add = [&](const std::string& path, const std::string& child, int64_t modified) {
             DevCacheItem item;
             item.tool = loc.tool;
-            item.label = label;
+            item.label = loc.label;
+            item.child = child;
             item.path = path;
             item.note = loc.note;
             item.modified = modified;
@@ -84,7 +85,7 @@ std::vector<DevCacheItem> scanDevCaches(const std::atomic<bool>* cancel) {
             items.push_back(std::move(item));
         };
         if (!loc.children) {
-            add(root, loc.label, mtime);
+            add(root, "", mtime);
             continue;
         }
         DIR* d = opendir(root.c_str());
@@ -95,7 +96,7 @@ std::vector<DevCacheItem> scanDevCaches(const std::atomic<bool>* cancel) {
             std::string path = root + "/" + name;
             struct stat st;
             if (lstat(path.c_str(), &st) != 0 || S_ISLNK(st.st_mode)) continue;
-            add(path, std::string(loc.label) + " · " + name, st.st_mtimespec.tv_sec);
+            add(path, name, st.st_mtimespec.tv_sec);
         }
         closedir(d);
     }

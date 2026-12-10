@@ -113,7 +113,7 @@
     [_hint setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                     forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    _scanButton = CUPrimaryButton(@"스캔", self, @selector(scanOrStop:));
+    _scanButton = CUPrimaryButton(L(@"스캔"), self, @selector(scanOrStop:));
     _scanButton.image = CUSymbol(@"magnifyingglass", 12);
     _scanButton.imagePosition = NSImageLeading;
     _scanButton.controlSize = NSControlSizeLarge;
@@ -188,10 +188,10 @@
     ]];
 
     _summary = CULabel(@"", 12, NSFontWeightMedium, nil);
-    _selectAll = CUButton(@"모두 선택", self, @selector(toggleAll:));
-    _reveal = CUButton(@"Finder에서 보기", self, @selector(revealSelected:));
-    _ignore = CUButton(@"무시하기", self, @selector(ignoreChecked:));
-    _ignore.toolTip = @"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.";
+    _selectAll = CUButton(L(@"모두 선택"), self, @selector(toggleAll:));
+    _reveal = CUButton(L(@"Finder에서 보기"), self, @selector(revealSelected:));
+    _ignore = CUButton(L(@"무시하기"), self, @selector(ignoreChecked:));
+    _ignore.toolTip = L(@"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.");
     _secondary = CUButton(@"", self, @selector(secondaryAction:));
     _primary = CUPrimaryButton(@"", self, @selector(primaryAction:));
     NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAll, _reveal, _ignore, _secondary, _primary ], 10);
@@ -240,7 +240,7 @@
 
 - (void)setScanning:(BOOL)scanning {
     _scanning = scanning;
-    _scanButton.title = scanning ? @"중지" : (_hasScanned ? @"다시 스캔" : @"스캔");
+    _scanButton.title = scanning ? L(@"중지") : (_hasScanned ? L(@"다시 스캔") : L(@"스캔"));
     _scanButton.image = CUSymbol(scanning ? @"stop.fill" : @"magnifyingglass", 12);
     if (scanning)
         [_spinner startAnimation:nil];
@@ -256,7 +256,7 @@
 
 - (void)setHasScanned:(BOOL)hasScanned {
     _hasScanned = hasScanned;
-    if (!_scanning) _scanButton.title = hasScanned ? @"다시 스캔" : @"스캔";
+    if (!_scanning) _scanButton.title = hasScanned ? L(@"다시 스캔") : L(@"스캔");
 }
 
 - (void)setStatus:(NSString*)status {
@@ -275,7 +275,7 @@
 }
 
 - (NSString*)placeFor:(ReviewCategory*)c {
-    return [NSString stringWithFormat:@"%@ › %@", _title, c.name];
+    return [NSString stringWithFormat:@"%@ › %@", _ignoreScope ?: _title, c.identifier ?: c.name];
 }
 
 - (BOOL)isIgnored:(ReviewItem*)item in:(ReviewCategory*)c {
@@ -354,16 +354,16 @@
     }
 
     NSArray<NSTableColumn*>* cols = _table.tableColumns;
-    cols[1].title = c.nameColumnTitle ?: @"항목";
+    cols[1].title = c.nameColumnTitle ?: L(@"항목");
     cols[2].title = c.column1Title ?: @"";
     cols[3].title = c.column2Title ?: @"";
     [_table.headerView setNeedsDisplay:YES];
 
     [_table reloadData];
     _emptyView.hidden = [self visibleItems].count > 0;
-    _emptyLabel.stringValue = _scanning ? @"스캔하는 중입니다… 오른쪽 위 \"중지\"로 언제든 멈출 수 있습니다."
+    _emptyLabel.stringValue = _scanning ? L(@"스캔하는 중입니다… 오른쪽 위 \"중지\"로 언제든 멈출 수 있습니다.")
                               : !_hasScanned ? (_idleText ?: @"")
-                                             : (c.emptyText ?: @"항목이 없습니다.");
+                                             : (c.emptyText ?: L(@"항목이 없습니다."));
     [self updateFooter];
 }
 
@@ -381,8 +381,8 @@
         }
     }
     _summary.stringValue = !anyCheckable ? @""
-                           : bytes      ? [NSString stringWithFormat:@"%lu개 선택 · %@", (unsigned long)count, CUBytes(bytes)]
-                                        : [NSString stringWithFormat:@"%lu개 선택", (unsigned long)count];
+                           : bytes      ? [NSString stringWithFormat:L(@"%lu개 선택 · %@"), (unsigned long)count, CUBytes(bytes)]
+                                        : [NSString stringWithFormat:L(@"%lu개 선택"), (unsigned long)count];
     BOOL idle = !_busy && !_scanning;
     _selectAll.hidden = !anyCheckable;
     _selectAll.enabled = idle;
@@ -518,7 +518,7 @@
 - (void)scanOrStop:(id)sender {
     if (_scanning) {
         _scanButton.enabled = NO;
-        self.status = @"중지하는 중…";
+        self.status = L(@"중지하는 중…");
         if (self.onStop) self.onStop();
     } else if (self.onScan) {
         self.onScan();
@@ -584,7 +584,7 @@
     }
     if (!paths.count) return;
     [CUIgnoreList.shared addPaths:paths place:[self placeFor:c]];
-    self.status = [NSString stringWithFormat:@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.",
+    self.status = [NSString stringWithFormat:L(@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다."),
                                              (unsigned long)paths.count];
 }
 
@@ -637,11 +637,11 @@
 - (void)menuNeedsUpdate:(NSMenu*)menu {
     [menu removeAllItems];
     if (_table.clickedRow < 0 || ![self pathsForRows:[NSIndexSet indexSetWithIndex:(NSUInteger)_table.clickedRow]].count) return;
-    [menu addItemWithTitle:@"열기" action:@selector(openClicked:) keyEquivalent:@""].target = self;
-    [menu addItemWithTitle:@"Finder에서 보기" action:@selector(revealClicked:) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:L(@"열기") action:@selector(openClicked:) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:L(@"Finder에서 보기") action:@selector(revealClicked:) keyEquivalent:@""].target = self;
     if ([self current].ignorable && !_busy) {
         [menu addItem:NSMenuItem.separatorItem];
-        [menu addItemWithTitle:@"무시하기" action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
+        [menu addItemWithTitle:L(@"무시하기") action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
     }
 }
 

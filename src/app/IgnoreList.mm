@@ -137,13 +137,11 @@ NSString* tildePath(NSString* p) {
                                                         NSWindowStyleMaskResizable
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
-    w.title = @"무시 목록";
+    w.title = L(@"무시 목록");
     w.releasedWhenClosed = NO;
     w.minSize = NSMakeSize(560, 320);
     if ((self = [super initWithWindow:w])) {
-        _dateFormatter = [NSDateFormatter new];
-        _dateFormatter.locale = [NSLocale localeWithLocaleIdentifier:@"ko_KR"];
-        _dateFormatter.dateFormat = @"yyyy년 M월 d일";
+        _dateFormatter = CUDateFormatter(@"yMMMd");
         [self build];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(reload)
@@ -156,8 +154,8 @@ NSString* tildePath(NSString* p) {
 
 - (void)build {
     NSView* root = self.window.contentView;
-    NSTextField* intro = CULabel(@"스캔 결과에서 무시하기로 한 항목입니다. 파일은 그대로 있고, 그 화면의 목록에만 나오지 않습니다. "
-                                 @"고른 항목을 \"다시 보이기\"하면 다음 목록부터 다시 나옵니다.",
+    NSTextField* intro = CULabel(L(@"스캔 결과에서 무시하기로 한 항목입니다. 파일은 그대로 있고, 그 화면의 목록에만 나오지 않습니다. "
+                                 @"고른 항목을 \"다시 보이기\"하면 다음 목록부터 다시 나옵니다."),
                                  12, NSFontWeightRegular, NSColor.secondaryLabelColor);
     intro.maximumNumberOfLines = 2;
     intro.lineBreakMode = NSLineBreakByWordWrapping;
@@ -173,7 +171,7 @@ NSString* tildePath(NSString* p) {
     _table.delegate = self;
     _table.usesAlternatingRowBackgroundColors = NO;
     _table.columnAutoresizingStyle = NSTableViewFirstColumnOnlyAutoresizingStyle;
-    for (NSArray* c in @[ @[ @"name", @"항목 · 위치", @340 ], @[ @"place", @"무시한 화면", @170 ], @[ @"date", @"무시한 날짜", @120 ] ]) {
+    for (NSArray* c in @[ @[ @"name", L(@"항목 · 위치"), @340 ], @[ @"place", L(@"무시한 화면"), @170 ], @[ @"date", L(@"무시한 날짜"), @120 ] ]) {
         NSTableColumn* col = [[NSTableColumn alloc] initWithIdentifier:c[0]];
         col.title = c[1];
         col.width = [c[2] doubleValue];
@@ -186,12 +184,12 @@ NSString* tildePath(NSString* p) {
     scroll.borderType = NSNoBorder;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
 
-    _emptyLabel = CULabel(@"무시한 항목이 없습니다.", 13, NSFontWeightMedium, NSColor.secondaryLabelColor);
+    _emptyLabel = CULabel(L(@"무시한 항목이 없습니다."), 13, NSFontWeightMedium, NSColor.secondaryLabelColor);
     _emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
 
     _summary = CULabel(@"", 12, NSFontWeightMedium, nil);
-    _reveal = CUButton(@"Finder에서 보기", self, @selector(reveal:));
-    _restore = CUPrimaryButton(@"다시 보이기", self, @selector(restore:));
+    _reveal = CUButton(L(@"Finder에서 보기"), self, @selector(reveal:));
+    _restore = CUPrimaryButton(L(@"다시 보이기"), self, @selector(restore:));
     NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _reveal, _restore ], 10);
 
     for (NSView* v in @[ intro, scroll, _emptyLabel, footer ]) [root addSubview:v];
@@ -226,8 +224,8 @@ NSString* tildePath(NSString* p) {
 
 - (void)updateFooter {
     NSUInteger sel = _table.selectedRowIndexes.count;
-    _summary.stringValue = sel ? [NSString stringWithFormat:@"%lu개 중 %lu개 선택", (unsigned long)_rows.count, (unsigned long)sel]
-                               : [NSString stringWithFormat:@"%lu개 항목", (unsigned long)_rows.count];
+    _summary.stringValue = sel ? [NSString stringWithFormat:L(@"%lu개 중 %lu개 선택"), (unsigned long)_rows.count, (unsigned long)sel]
+                               : [NSString stringWithFormat:L(@"%lu개 항목"), (unsigned long)_rows.count];
     _restore.enabled = sel > 0;
     _reveal.enabled = sel > 0;
 }
@@ -251,7 +249,7 @@ NSString* tildePath(NSString* p) {
     NSArray* entries = [self selectedEntries];
     [CUIgnoreList.shared removeEntries:entries];
     [_table deselectAll:nil];
-    _summary.stringValue = [NSString stringWithFormat:@"%lu개 항목을 다시 보이게 했습니다.", (unsigned long)entries.count];
+    _summary.stringValue = [NSString stringWithFormat:L(@"%lu개 항목을 다시 보이게 했습니다."), (unsigned long)entries.count];
 }
 
 // ------------------------------------------------------------------ 표
@@ -311,10 +309,12 @@ NSString* tildePath(NSString* p) {
         cell.textField.stringValue = e.path.lastPathComponent;
         NSTextField* detail = [cell viewWithTag:1];
         detail.stringValue = exists ? tildePath(e.path.stringByDeletingLastPathComponent)
-                                    : [tildePath(e.path.stringByDeletingLastPathComponent) stringByAppendingString:@" · 지금은 없음"];
+                                    : [tildePath(e.path.stringByDeletingLastPathComponent) stringByAppendingString:L(@" · 지금은 없음")];
         cell.imageView.image = exists ? [NSWorkspace.sharedWorkspace iconForFile:e.path] : CUSymbol(@"doc", 20);
     } else if ([ident isEqualToString:@"place"]) {
-        cell.textField.stringValue = e.place;
+        NSMutableArray* parts = [NSMutableArray array];
+        for (NSString* part in [e.place componentsSeparatedByString:@" › "]) [parts addObject:L(part)];
+        cell.textField.stringValue = [parts componentsJoinedByString:@" › "];
     } else {
         cell.textField.stringValue = [_dateFormatter stringFromDate:e.date];
     }

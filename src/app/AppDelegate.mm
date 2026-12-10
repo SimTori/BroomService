@@ -4,6 +4,7 @@
 #import "AppUpdate.h"
 #import "IgnoreList.h"
 #import "Permissions.h"
+#import "UIHelpers.h"
 
 @implementation AppDelegate {
     MainWindowController* _windowController;
@@ -41,7 +42,30 @@
     CUSetUpdateAutoCheckEnabled(!CUUpdateAutoCheckEnabled());
 }
 
+- (void)chooseLanguage:(NSMenuItem*)sender {
+    NSString* lang = sender.representedObject;  // nil = 시스템 설정 따르기
+    NSString* current = CUAppLanguage();
+    if ((lang == nil && current == nil) || [lang isEqualToString:current]) return;
+    CUSetAppLanguage(lang);
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = L(@"언어를 바꾸려면 BroomService를 다시 열어야 합니다");
+    alert.informativeText = L(@"지금 다시 열까요? 진행 중인 스캔 결과는 사라집니다.");
+    [alert addButtonWithTitle:L(@"다시 열기")];
+    [alert addButtonWithTitle:L(@"나중에")];
+    if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    NSTask* task = [NSTask new];
+    task.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    task.arguments = @[ @"-c", @"sleep 1; /usr/bin/open \"$0\"", NSBundle.mainBundle.bundlePath ];
+    [task launchAndReturnError:nil];
+    [NSApp terminate:nil];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if (item.action == @selector(chooseLanguage:)) {
+        NSString* lang = item.representedObject;
+        NSString* current = CUAppLanguage();
+        item.state = (lang == nil ? current == nil : [lang isEqualToString:current]) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
     if (item.action == @selector(toggleAutoUpdateCheck:))
         item.state = CUUpdateAutoCheckEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
     return YES;
@@ -52,33 +76,41 @@
 
     NSMenuItem* appItem = [NSMenuItem new];
     NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"BroomService"];
-    [appMenu addItemWithTitle:@"BroomService에 관하여" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
-    [appMenu addItemWithTitle:@"업데이트 확인…" action:@selector(checkForUpdate:) keyEquivalent:@""].target = self;
-    [appMenu addItemWithTitle:@"시작할 때 업데이트 확인" action:@selector(toggleAutoUpdateCheck:) keyEquivalent:@""].target = self;
+    [appMenu addItemWithTitle:L(@"BroomService에 관하여") action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [appMenu addItemWithTitle:L(@"업데이트 확인…") action:@selector(checkForUpdate:) keyEquivalent:@""].target = self;
+    [appMenu addItemWithTitle:L(@"시작할 때 업데이트 확인") action:@selector(toggleAutoUpdateCheck:) keyEquivalent:@""].target = self;
     [appMenu addItem:NSMenuItem.separatorItem];
-    NSMenuItem* perms = [appMenu addItemWithTitle:@"권한 확인…"
+    NSMenuItem* perms = [appMenu addItemWithTitle:L(@"권한 확인…")
                                          action:@selector(openPermissions:)
                                   keyEquivalent:@""];
     perms.target = self;
-    NSMenuItem* ignore = [appMenu addItemWithTitle:@"무시 목록…" action:@selector(openIgnoreList:) keyEquivalent:@""];
+    NSMenuItem* ignore = [appMenu addItemWithTitle:L(@"무시 목록…") action:@selector(openIgnoreList:) keyEquivalent:@""];
     ignore.target = self;
+    NSMenuItem* langItem = [appMenu addItemWithTitle:L(@"언어") action:nil keyEquivalent:@""];
+    NSMenu* langMenu = [[NSMenu alloc] initWithTitle:L(@"언어")];
+    for (NSArray* l in @[ @[ L(@"시스템 설정 따르기"), NSNull.null ], @[ @"한국어", @"ko" ], @[ @"English", @"en" ] ]) {
+        NSMenuItem* mi = [langMenu addItemWithTitle:l[0] action:@selector(chooseLanguage:) keyEquivalent:@""];
+        mi.target = self;
+        mi.representedObject = l[1] == NSNull.null ? nil : l[1];
+    }
+    langItem.submenu = langMenu;
     [appMenu addItem:NSMenuItem.separatorItem];
-    [appMenu addItemWithTitle:@"BroomService 가리기" action:@selector(hide:) keyEquivalent:@"h"];
-    [appMenu addItemWithTitle:@"BroomService 종료" action:@selector(terminate:) keyEquivalent:@"q"];
+    [appMenu addItemWithTitle:L(@"BroomService 가리기") action:@selector(hide:) keyEquivalent:@"h"];
+    [appMenu addItemWithTitle:L(@"BroomService 종료") action:@selector(terminate:) keyEquivalent:@"q"];
     appItem.submenu = appMenu;
     [main addItem:appItem];
 
     NSMenuItem* editItem = [NSMenuItem new];
-    NSMenu* editMenu = [[NSMenu alloc] initWithTitle:@"편집"];
-    [editMenu addItemWithTitle:@"복사" action:@selector(copy:) keyEquivalent:@"c"];
-    [editMenu addItemWithTitle:@"전체 선택" action:@selector(selectAll:) keyEquivalent:@"a"];
+    NSMenu* editMenu = [[NSMenu alloc] initWithTitle:L(@"편집")];
+    [editMenu addItemWithTitle:L(@"복사") action:@selector(copy:) keyEquivalent:@"c"];
+    [editMenu addItemWithTitle:L(@"전체 선택") action:@selector(selectAll:) keyEquivalent:@"a"];
     editItem.submenu = editMenu;
     [main addItem:editItem];
 
     NSMenuItem* windowItem = [NSMenuItem new];
-    NSMenu* windowMenu = [[NSMenu alloc] initWithTitle:@"윈도우"];
-    [windowMenu addItemWithTitle:@"최소화" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
-    [windowMenu addItemWithTitle:@"닫기" action:@selector(performClose:) keyEquivalent:@"w"];
+    NSMenu* windowMenu = [[NSMenu alloc] initWithTitle:L(@"윈도우")];
+    [windowMenu addItemWithTitle:L(@"최소화") action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    [windowMenu addItemWithTitle:L(@"닫기") action:@selector(performClose:) keyEquivalent:@"w"];
     windowItem.submenu = windowMenu;
     [main addItem:windowItem];
     NSApp.windowsMenu = windowMenu;

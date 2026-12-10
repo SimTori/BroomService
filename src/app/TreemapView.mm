@@ -137,7 +137,7 @@ constexpr CGFloat kHeader = 18;
     NSRectFill(self.bounds);
 
     if (!_node || _node->size == 0) {
-        NSString* msg = _node ? @"비어 있는 폴더입니다" : (self.placeholder ?: @"스캔할 위치를 고르고 '스캔'을 누르세요");
+        NSString* msg = _node ? L(@"비어 있는 폴더입니다") : (self.placeholder ?: L(@"스캔할 위치를 고르고 '스캔'을 누르세요"));
         NSDictionary* attrs = @{
             NSFontAttributeName : [NSFont systemFontOfSize:14 weight:NSFontWeightMedium],
             NSForegroundColorAttributeName : NSColor.secondaryLabelColor
@@ -174,7 +174,8 @@ constexpr CGFloat kHeader = 18;
         path.lineWidth = 1;
         [path stroke];
 
-        NSString* name = CUStr(c.node->name);
+        NSString* name = c.node->isAggregate ? [NSString stringWithFormat:L(@"작은 파일 %llu개"), (unsigned long long)c.node->fileCount]
+                                             : CUStr(c.node->name);
         if (c.depth == 1 && r.size.width > 46 && r.size.height > 16) {
             NSString* label = [NSString stringWithFormat:@"%@  %@", name, CUBytes(c.node->size)];
             [self drawLabel:label in:NSMakeRect(r.origin.x + 5, r.origin.y + 2, r.size.width - 10, 15) size:11 weight:NSFontWeightSemibold];

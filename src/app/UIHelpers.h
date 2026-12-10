@@ -5,7 +5,18 @@
 #include <cstdint>
 #include <string>
 
+// 화면에 보이는 글자. 한국어 원문이 키이고, 영어는 en.lproj/Localizable.strings 에 있다.
+NSString* CULocalized(NSString* korean);
+#define L(s) CULocalized(s)
+// 지금 화면 언어에 맞춘 날짜 형식 (template 예: "yMMMd", "yMMMdjmm")
+NSDateFormatter* CUDateFormatter(NSString* dateTemplate);
+// 앱 언어 (앱 메뉴 › 언어): nil = 시스템 설정 따르기, @"ko", @"en". 바꾸면 다시 열어야 적용된다.
+NSString* CUAppLanguage(void);
+void CUSetAppLanguage(NSString* language);
+
 NSString* CUStr(const std::string& s);
+// 코어 엔진이 돌려준 고정 문구(분류 이름 등)를 화면 언어로
+NSString* CULStr(const std::string& s);
 std::string CUStd(NSString* s);
 NSString* CUBytes(uint64_t bytes);
 NSString* CUMemory(uint64_t bytes);

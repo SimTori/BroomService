@@ -1,0 +1,7 @@
+"NSAppleEventsUsageDescription" = "BroomService uses System Events to read and remove login items.";
+"NSDesktopFolderUsageDescription" = "Needed to analyze the size of your Desktop folder.";
+"NSDocumentsFolderUsageDescription" = "Needed to analyze the size of your Documents folder.";
+"NSDownloadsFolderUsageDescription" = "Needed to analyze the size of your Downloads folder.";
+"NSRemovableVolumesUsageDescription" = "Needed to analyze the size of external disks.";
+"NSNetworkVolumesUsageDescription" = "Needed to analyze the size of network volumes.";
+"NSHumanReadableCopyright" = "BroomService — Mac cleanup tool";

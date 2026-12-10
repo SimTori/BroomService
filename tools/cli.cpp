@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
         uint64_t total = 0;
         for (const auto& i : scanDevCaches()) {
             total += i.size;
-            std::printf("  %10s  %-14s %s%s\n", formatBytes(i.size).c_str(), i.tool.c_str(), i.label.c_str(),
+            std::printf("  %10s  %-14s %s%s\n", formatBytes(i.size).c_str(), i.tool.c_str(), (i.child.empty() ? i.label : i.label + " · " + i.child).c_str(),
                         i.regenerates ? "" : "  (다시 만들어지지 않음)");
         }
         std::printf("total %s\n", formatBytes(total).c_str());

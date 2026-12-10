@@ -21,12 +21,12 @@
 
 - (void)loadView {
     _items = @[
-        @[ @"앱 정리", @"square.grid.2x2", @"사용하지 않는 앱 · 업데이트 · 찌꺼기" ],
-        @[ @"정리함", @"tray.full", @"중복 · 비슷한 사진 · 큰 파일 · 다운로드" ],
-        @[ @"디스크 용량", @"chart.pie", @"폴더별 용량 시각화" ],
-        @[ @"성능", @"gauge.with.dots.needle.67percent", @"유지보수 · 로그인 · 백그라운드 항목" ],
-        @[ @"메모리", @"memorychip", @"RAM 사용량 · 최적화" ],
-        @[ @"정리 기록", @"clock.arrow.circlepath", @"휴지통으로 옮긴 항목 · 되돌리기" ],
+        @[ L(@"앱 정리"), @"square.grid.2x2", L(@"사용하지 않는 앱 · 업데이트 · 찌꺼기") ],
+        @[ L(@"정리함"), @"tray.full", L(@"중복 · 비슷한 사진 · 큰 파일 · 다운로드") ],
+        @[ L(@"디스크 용량"), @"chart.pie", L(@"폴더별 용량 시각화") ],
+        @[ L(@"성능"), @"gauge.with.dots.needle.67percent", L(@"유지보수 · 로그인 · 백그라운드 항목") ],
+        @[ L(@"메모리"), @"memorychip", L(@"RAM 사용량 · 최적화") ],
+        @[ L(@"정리 기록"), @"clock.arrow.circlepath", L(@"휴지통으로 옮긴 항목 · 되돌리기") ],
     ];
 
     NSVisualEffectView* root = [NSVisualEffectView new];
@@ -50,7 +50,7 @@
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
 
     NSTextField* brand = CULabel(@"BroomService", 20, NSFontWeightBold, nil);
-    NSTextField* tagline = CULabel(@"Mac 정리 도구", 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    NSTextField* tagline = CULabel(L(@"Mac 정리 도구"), 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
 
     [root addSubview:brand];
     [root addSubview:tagline];
