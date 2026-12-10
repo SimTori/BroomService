@@ -2,14 +2,25 @@
 
 #import "MainWindowController.h"
 #import "AppUpdate.h"
+#import "CheckupReminder.h"
+
+#import <UserNotifications/UserNotifications.h>
 #import "IgnoreList.h"
 #import "Permissions.h"
 #import "StatusMenu.h"
 #import "UIHelpers.h"
 
+@interface AppDelegate () <UNUserNotificationCenterDelegate>
+@end
+
 @implementation AppDelegate {
     MainWindowController* _windowController;
     CUStatusMenu* _statusMenu;
+}
+
+- (void)applicationWillFinishLaunching:(NSNotification*)notification {
+    // 알림을 눌러 앱이 열릴 때도 받을 수 있게 미리 지정한다
+    UNUserNotificationCenter.currentNotificationCenter.delegate = self;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)notification {
@@ -19,6 +30,28 @@
     _statusMenu = [[CUStatusMenu alloc] initWithWindowController:_windowController];
     [NSApp activateIgnoringOtherApps:YES];
     CUCheckForUpdateAtLaunch();
+    CUReminderRefresh();
+}
+
+// 앱이 앞에 있어도 알림을 보여 준다
+- (void)userNotificationCenter:(UNUserNotificationCenter*)center
+       willPresentNotification:(UNNotification*)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
+    completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound);
+}
+
+// 알림을 누르면 창만 연다 (스캔은 사용자가 시작한다)
+- (void)userNotificationCenter:(UNUserNotificationCenter*)center
+    didReceiveNotificationResponse:(UNNotificationResponse*)response
+             withCompletionHandler:(void (^)(void))completionHandler {
+    [_windowController showWindow:nil];
+    [_windowController.window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    completionHandler();
+}
+
+- (void)chooseReminder:(NSMenuItem*)sender {
+    CUSetReminder((CUReminderInterval)sender.tag, _windowController.window);
 }
 
 // 메뉴 막대 아이콘이 있으면 창을 닫아도 앱은 남는다 (아이콘에서 다시 열 수 있음)
@@ -79,6 +112,14 @@
         NSString* current = CUAppLanguage();
         item.state = (lang == nil ? current == nil : [lang isEqualToString:current]) ? NSControlStateValueOn : NSControlStateValueOff;
     }
+    if (item.action == @selector(chooseReminder:))
+        item.state = item.tag == CUReminderCurrent() ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == nil && item.tag == 900) {
+        NSDate* next = CUReminderNextDate();
+        item.hidden = next == nil;
+        if (next) item.title = [NSString stringWithFormat:L(@"다음 알림: %@"), [CUDateFormatter(@"yMMMdEEEjmm") stringFromDate:next]];
+        return NO;
+    }
     if (item.action == @selector(toggleStatusItem:))
         item.state = _statusMenu.visible ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleAutoUpdateCheck:))
@@ -102,6 +143,17 @@
     NSMenuItem* ignore = [appMenu addItemWithTitle:L(@"무시 목록…") action:@selector(openIgnoreList:) keyEquivalent:@""];
     ignore.target = self;
     [appMenu addItemWithTitle:L(@"메뉴 막대 아이콘 보기") action:@selector(toggleStatusItem:) keyEquivalent:@""].target = self;
+    NSMenuItem* remindItem = [appMenu addItemWithTitle:L(@"정기 점검 알림") action:nil keyEquivalent:@""];
+    NSMenu* remindMenu = [[NSMenu alloc] initWithTitle:L(@"정기 점검 알림")];
+    for (NSArray* r in @[ @[ L(@"알림 끄기"), @(CUReminderOff) ], @[ L(@"매주 월요일 오전 10시"), @(CUReminderWeekly) ],
+                          @[ L(@"매월 1일 오전 10시"), @(CUReminderMonthly) ] ]) {
+        NSMenuItem* mi = [remindMenu addItemWithTitle:r[0] action:@selector(chooseReminder:) keyEquivalent:@""];
+        mi.target = self;
+        mi.tag = [r[1] integerValue];
+    }
+    [remindMenu addItem:NSMenuItem.separatorItem];
+    [remindMenu addItemWithTitle:@"" action:nil keyEquivalent:@""].tag = 900;
+    remindItem.submenu = remindMenu;
     NSMenuItem* langItem = [appMenu addItemWithTitle:L(@"언어") action:nil keyEquivalent:@""];
     NSMenu* langMenu = [[NSMenu alloc] initWithTitle:L(@"언어")];
     for (NSArray* l in @[ @[ L(@"시스템 설정 따르기"), NSNull.null ], @[ @"한국어", @"ko" ], @[ @"English", @"en" ] ]) {

@@ -437,3 +437,12 @@
 "메모리 사용량" = "Memory Used";
 "메뉴 막대 아이콘 숨기기" = "Hide Menu Bar Icon";
 "BroomService 열기" = "Open BroomService";
+"BroomService 정기 점검" = "BroomService Checkup";
+"앱, 정리함, 디스크 용량을 한번 확인해 볼 때입니다. 무엇을 지울지는 스캔 결과를 보고 직접 고릅니다." = "Time to check your apps, clutter, and disk usage. You choose what to remove after looking at the scan results.";
+"알림이 꺼져 있습니다" = "Notifications Are Off";
+"정기 점검 알림을 받으려면 시스템 설정 › 알림 › BroomService에서 알림을 허용하세요." = "To get checkup reminders, allow notifications in System Settings › Notifications › BroomService.";
+"정기 점검 알림" = "Checkup Reminder";
+"알림 끄기" = "Off";
+"매주 월요일 오전 10시" = "Every Monday at 10 AM";
+"매월 1일 오전 10시" = "On the 1st of Every Month at 10 AM";
+"다음 알림: %@" = "Next reminder: %@";

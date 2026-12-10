@@ -62,6 +62,7 @@ set(APP_SOURCES
   src/app/IgnoreList.mm
   src/app/AppUpdate.mm
   src/app/StatusMenu.mm
+  src/app/CheckupReminder.mm
 )
 set(APP_STRINGS_EN resources/en.lproj/Localizable.strings resources/en.lproj/InfoPlist.strings)
 set(APP_STRINGS_KO resources/ko.lproj/Localizable.strings)
@@ -78,6 +79,7 @@ target_link_libraries(BroomService PRIVATE broomservice_core
   "-framework QuartzCore"
   "-framework UniformTypeIdentifiers"
   "-framework QuickLookThumbnailing"
+  "-framework UserNotifications"
 )
 
 # 로컬 실행용 ad-hoc 서명

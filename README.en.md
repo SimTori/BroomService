@@ -20,6 +20,7 @@ A macOS cleanup app built with a C++ core engine and a native AppKit (Objective-
 | **Update Check** | The app menu › **Check for Updates…** compares your version with the latest GitHub release. If a newer version exists, it tells you and opens the release page; you download and install it yourself. Turn on **Check for Updates at Launch** to check once a day when the app opens (off by default). The repository is set by `BSUpdateRepository` in `Info.plist`. |
 | **Language** | Korean and English. Follows your macOS language by default; choose 한국어 / English in the app menu › **Language** (takes effect after reopening). English text lives in `resources/en.lproj/Localizable.strings`, keyed by the Korean source text. |
 | **Menu Bar Icon** | Click the menu bar icon to see free disk space and memory in use (with memory pressure), and to start an Apps / Clutter / Disk Usage / Performance scan right away (the window opens and you choose from the results there). You can show just the icon, or the free space or memory in use next to it. While the icon is shown, the app keeps running after you close the window; hide or show the icon from its menu or the app menu › **Show Menu Bar Icon**. |
+| **Checkup Reminder** | In the app menu › **Checkup Reminder**, choose **Every Monday at 10 AM** or **On the 1st of Every Month at 10 AM** to get one "time for a checkup" notification each time (off by default). macOS delivers it, so it arrives even when the app isn't running. macOS asks to allow notifications the first time you turn it on; if they're off, the app tells you and can open System Settings. The reminder never scans or deletes anything; clicking it just opens the window. The menu shows when the next reminder is due. |
 
 **You make every decision.** Nothing is pre-selected, and the app never picks things for you as "recommended". It only shows facts like size, date, and source. Deleting, running, and turning off happen only for items you checked yourself, and only after a confirmation dialog. Deleting means **moving to the Trash**, so until you empty the Trash you can get items back through **Cleanup History**.
 
@@ -69,7 +70,7 @@ src/core/            C++20 engine (no UI dependencies)
   DevCaches          developer tool cache locations and sizes
   SystemItems        launchd items, purgeable space, audio playback detection
   Json, CFUtil, Util helpers
-src/app/             AppKit UI (Objective-C++), including Cleanup History, Ignore List, update check, menu bar icon
+src/app/             AppKit UI (Objective-C++), including Cleanup History, Ignore List, update check, menu bar icon, checkup reminder
 resources/           Info.plist, app icon, en.lproj / ko.lproj strings
 tools/               broomservice-cli, icon generator
 ```
