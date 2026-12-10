@@ -21,10 +21,9 @@
 
 ---
 
-> [!IMPORTANT]
-> **You make every decision.** Nothing is pre-selected, and the app never picks things for you as "recommended".
-> It only shows facts like size, date, and source. Deleting, running, and turning off happen only for items you checked, after a confirmation.
-> Deleting means **moving to the Trash**, so you can undo it until you empty the Trash, and every scan can be halted with **Stop**.
+**You make every decision.** Nothing is pre-selected, and the app never picks things for you as "recommended".
+It only shows facts like size, date, and source. Deleting, running, and turning off happen only for items you checked, after a confirmation.
+Deleting means **moving to the Trash**, so you can undo it until you empty the Trash, and every scan can be halted with **Stop**.
 
 ## Install
 
