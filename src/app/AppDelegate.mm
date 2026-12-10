@@ -1,6 +1,7 @@
 #import "AppDelegate.h"
 
 #import "MainWindowController.h"
+#import "IgnoreList.h"
 #import "Permissions.h"
 
 @implementation AppDelegate {
@@ -26,6 +27,10 @@
     [PermissionsWindowController.shared showWindow:nil];
 }
 
+- (void)openIgnoreList:(id)sender {
+    [IgnoreListWindowController.shared showWindow:nil];
+}
+
 - (void)buildMenu {
     NSMenu* main = [NSMenu new];
 
@@ -37,6 +42,8 @@
                                          action:@selector(openPermissions:)
                                   keyEquivalent:@""];
     perms.target = self;
+    NSMenuItem* ignore = [appMenu addItemWithTitle:@"무시 목록…" action:@selector(openIgnoreList:) keyEquivalent:@""];
+    ignore.target = self;
     [appMenu addItem:NSMenuItem.separatorItem];
     [appMenu addItemWithTitle:@"BroomService 가리기" action:@selector(hide:) keyEquivalent:@"h"];
     [appMenu addItemWithTitle:@"BroomService 종료" action:@selector(terminate:) keyEquivalent:@"q"];

@@ -303,6 +303,8 @@ NSString* number(uint64_t n) {
     dev.primaryAction = @"휴지통으로 이동";
     dev.emptyText = @"개발 도구 캐시가 없습니다.";
 
+    for (ReviewCategory* c in @[ dup, sim, large, dl, dev ]) c.ignorable = YES;
+
     // 이전 필터 선택 유지
     for (ReviewCategory* old in _categories) {
         if (old.tag == kLarge) large.filterIndex = old.filterIndex;

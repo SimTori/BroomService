@@ -59,6 +59,7 @@ set(APP_SOURCES
   src/app/PerformanceViewController.mm
   src/app/CleanupHistory.mm
   src/app/HistoryViewController.mm
+  src/app/IgnoreList.mm
 )
 add_executable(BroomService MACOSX_BUNDLE ${APP_SOURCES} resources/AppIcon.icns)
 set_source_files_properties(resources/AppIcon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)

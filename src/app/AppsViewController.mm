@@ -11,6 +11,7 @@
 #include "LeftoverScanner.hpp"
 #include "UpdateChecker.hpp"
 #include "Util.hpp"
+#import "IgnoreList.h"
 #import "Permissions.h"
 #import "UIHelpers.h"
 
@@ -93,6 +94,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     NSTextField* _hint;
     NSButton* _selectAllButton;
     NSButton* _actionButton;
+    NSButton* _ignoreButton;
     NSView* _emptyView;
     NSTextField* _emptyLabel;
     NSCache<NSString*, NSImage*>* _icons;
@@ -185,7 +187,9 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     _selectAllButton = CUButton(@"모두 선택", self, @selector(toggleSelectAll:));
     NSButton* reveal = CUButton(@"Finder에서 보기", self, @selector(revealSelected:));
     _actionButton = CUPrimaryButton(@"선택한 앱 제거", self, @selector(performAction:));
-    NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAllButton, reveal, _actionButton ], 10);
+    _ignoreButton = CUButton(@"무시하기", self, @selector(ignoreChecked:));
+    _ignoreButton.toolTip = @"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.";
+    NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAllButton, reveal, _ignoreButton, _actionButton ], 10);
 
     for (NSView* v in @[ header, toolbar, scroll, _emptyView, footer ]) [root addSubview:v];
     const CGFloat m = 24;
@@ -210,8 +214,68 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     ]];
     self.view = root;
 
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(refresh)
+                                               name:CUIgnoreListDidChangeNotification
+                                             object:nil];
     [self rebuildColumns];
     [self refresh];
+}
+
+// ------------------------------------------------------------------ 무시 목록
+
+- (NSString*)placeForMode:(AppsMode)mode {
+    return mode == AppsModeApps ? @"앱 정리 › 앱" : mode == AppsModeUpdates ? @"앱 정리 › 업데이트" : @"앱 정리 › 찌꺼기 파일";
+}
+
+- (NSString*)pathAt:(size_t)idx mode:(AppsMode)mode {
+    const std::string& p = mode == AppsModeApps      ? _apps[idx].path
+                           : mode == AppsModeUpdates ? _updates[idx].appPath
+                                                     : _leftovers[idx].path;
+    return p.empty() ? nil : CUStr(p);
+}
+
+- (BOOL)isIgnored:(size_t)idx mode:(AppsMode)mode {
+    return [CUIgnoreList.shared containsPath:[self pathAt:idx mode:mode] place:[self placeForMode:mode]];
+}
+
+- (size_t)visibleCount:(AppsMode)mode {
+    size_t n = mode == AppsModeApps ? _apps.size() : mode == AppsModeUpdates ? _updates.size() : _leftovers.size();
+    size_t count = 0;
+    for (size_t i = 0; i < n; ++i) count += ![self isIgnored:i mode:mode];
+    return count;
+}
+
+- (void)ignorePaths:(NSArray<NSString*>*)paths {
+    if (!paths.count) return;
+    [CUIgnoreList.shared addPaths:paths place:[self placeForMode:_mode]];
+    [self setBusy:NO
+           status:[NSString stringWithFormat:@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.",
+                                             (unsigned long)paths.count]];
+}
+
+- (void)ignoreChecked:(id)sender {
+    auto& checked = [self checkedVector];
+    NSMutableArray* paths = [NSMutableArray array];
+    for (size_t i = 0; i < checked.size(); ++i) {
+        if (!checked[i]) continue;
+        checked[i] = false;
+        NSString* p = [self pathAt:i mode:_mode];
+        if (p) [paths addObject:p];
+    }
+    [self ignorePaths:paths];
+}
+
+- (void)ignoreClicked:(id)sender {
+    NSInteger row = _table.clickedRow;
+    if (row < 0) return;
+    NSIndexSet* sel = _table.selectedRowIndexes;
+    NSIndexSet* rows = [sel containsIndex:(NSUInteger)row] && sel.count > 1 ? sel : [NSIndexSet indexSetWithIndex:(NSUInteger)row];
+    auto& checked = [self checkedVector];
+    [rows enumerateIndexesUsingBlock:^(NSUInteger r, BOOL* stop) {
+      if (r < self->_rows.size() && self->_rows[r] < checked.size()) checked[self->_rows[r]] = false;
+    }];
+    [self ignorePaths:[self pathsForRows:rows]];
 }
 
 - (NSTableColumn*)column:(NSString*)ident title:(NSString*)title width:(CGFloat)width sortKey:(NSString*)sortKey {
@@ -260,6 +324,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         case AppsModeApps: {
             const int64_t cutoff = static_cast<int64_t>(std::time(nullptr)) - static_cast<int64_t>(_unusedDays) * 86400;
             for (size_t i = 0; i < _apps.size(); ++i) {
+                if ([self isIgnored:i mode:AppsModeApps]) continue;
                 if (_unusedDays > 0) {
                     const auto& a = _apps[i];
                     int64_t last = effectiveLastUse(a);
@@ -286,10 +351,12 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
             break;
         }
         case AppsModeUpdates:
-            for (size_t i = 0; i < _updates.size(); ++i) _rows.push_back(i);
+            for (size_t i = 0; i < _updates.size(); ++i)
+                if (![self isIgnored:i mode:AppsModeUpdates]) _rows.push_back(i);
             break;
         case AppsModeLeftovers: {
-            for (size_t i = 0; i < _leftovers.size(); ++i) _rows.push_back(i);
+            for (size_t i = 0; i < _leftovers.size(); ++i)
+                if (![self isIgnored:i mode:AppsModeLeftovers]) _rows.push_back(i);
             NSString* key = _sortKey;
             BOOL asc = _sortAscending;
             const auto& items = _leftovers;
@@ -312,11 +379,11 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
 
     // 세그먼트 제목에 개수 표시
     if (_hasScanned) {
-        [_segment setLabel:[NSString stringWithFormat:@"앱 %zu", _apps.size()] forSegment:0];
+        [_segment setLabel:[NSString stringWithFormat:@"앱 %zu", [self visibleCount:AppsModeApps]] forSegment:0];
         [_segment setLabel:_checkingUpdates ? @"업데이트 …"
-                                            : [NSString stringWithFormat:@"업데이트 %zu", _updates.size()]
+                                            : [NSString stringWithFormat:@"업데이트 %zu", [self visibleCount:AppsModeUpdates]]
                 forSegment:1];
-        [_segment setLabel:[NSString stringWithFormat:@"찌꺼기 파일 %zu", _leftovers.size()] forSegment:2];
+        [_segment setLabel:[NSString stringWithFormat:@"찌꺼기 파일 %zu", [self visibleCount:AppsModeLeftovers]] forSegment:2];
     }
 
     _filterPopup.hidden = _mode != AppsModeApps;
@@ -369,6 +436,8 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
             break;
     }
     _actionButton.enabled = count > 0 && !_scanning;
+    _ignoreButton.hidden = !_hasScanned;
+    _ignoreButton.enabled = count > 0 && !_scanning;
     _selectAllButton.enabled = !_rows.empty();
     BOOL busy = _scanning || _checkingUpdates;
     _scanButton.title = busy ? @"중지" : (_hasScanned ? @"다시 스캔" : @"스캔");
@@ -587,6 +656,10 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     [menu removeAllItems];
     if (_table.clickedRow < 0) return;
     [menu addItemWithTitle:@"Finder에서 보기" action:@selector(revealClicked:) keyEquivalent:@""].target = self;
+    if (!_scanning) {
+        [menu addItem:NSMenuItem.separatorItem];
+        [menu addItemWithTitle:@"무시하기" action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
+    }
 }
 
 - (void)setBusy:(BOOL)busy status:(NSString*)status {

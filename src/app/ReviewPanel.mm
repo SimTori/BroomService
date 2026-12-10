@@ -2,6 +2,7 @@
 
 #import <QuickLookThumbnailing/QuickLookThumbnailing.h>
 
+#import "IgnoreList.h"
 #import "UIHelpers.h"
 
 @implementation ReviewItem
@@ -71,16 +72,30 @@
     NSTextField* _summary;
     NSButton* _selectAll;
     NSButton* _reveal;
+    NSButton* _ignore;
     NSButton* _secondary;
     NSButton* _primary;
     NSCache<NSString*, NSImage*>* _thumbs;
     NSMutableSet<NSString*>* _pendingThumbs;
     BOOL _busy;
+    NSString* _title;
+    // 무시한 항목을 뺀 현재 탭의 목록 (탭·목록·무시 목록이 바뀌면 다시 만든다)
+    NSArray<ReviewItem*>* _visibleCache;
+    __weak ReviewCategory* _cacheCategory;
+    __weak NSArray* _cacheSource;
+    NSUInteger _cacheGeneration;
+    NSUInteger _ignoreGeneration;
 }
 
 - (instancetype)initWithTitle:(NSString*)title hint:(NSString*)hint idleText:(NSString*)idleText {
     if ((self = [super initWithFrame:NSZeroRect])) {
         _idleText = [idleText copy];
+        _title = [title copy];
+        _ignoreGeneration = 1;
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(ignoreListChanged:)
+                                                   name:CUIgnoreListDidChangeNotification
+                                                 object:nil];
         _defaultHint = [hint copy];
         _thumbs = [NSCache new];
         _thumbs.countLimit = 2000;
@@ -175,9 +190,11 @@
     _summary = CULabel(@"", 12, NSFontWeightMedium, nil);
     _selectAll = CUButton(@"모두 선택", self, @selector(toggleAll:));
     _reveal = CUButton(@"Finder에서 보기", self, @selector(revealSelected:));
+    _ignore = CUButton(@"무시하기", self, @selector(ignoreChecked:));
+    _ignore.toolTip = @"고른 항목을 이 목록에서 숨깁니다. 파일은 그대로 두며, 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.";
     _secondary = CUButton(@"", self, @selector(secondaryAction:));
     _primary = CUPrimaryButton(@"", self, @selector(primaryAction:));
-    NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAll, _reveal, _secondary, _primary ], 10);
+    NSStackView* footer = CUHStack(@[ _summary, CUSpacer(), _selectAll, _reveal, _ignore, _secondary, _primary ], 10);
 
     for (NSView* v in @[ header, toolbar, scroll, _emptyView, footer ]) [self addSubview:v];
     const CGFloat m = 24;
@@ -257,8 +274,56 @@
     [self updateFooter];
 }
 
+- (NSString*)placeFor:(ReviewCategory*)c {
+    return [NSString stringWithFormat:@"%@ › %@", _title, c.name];
+}
+
+- (BOOL)isIgnored:(ReviewItem*)item in:(ReviewCategory*)c {
+    return c.ignorable && !item.header && [CUIgnoreList.shared containsPath:item.path place:[self placeFor:c]];
+}
+
+// 무시한 항목을 빼고, 남은 항목이 없는 묶음 제목 줄도 뺀다
+- (NSArray<ReviewItem*>*)filteredItems:(ReviewCategory*)c {
+    if (!c.ignorable) return c.items ?: @[];
+    NSMutableArray<ReviewItem*>* out = [NSMutableArray array];
+    ReviewItem* pendingHeader = nil;
+    for (ReviewItem* i in c.items) {
+        if (i.header) {
+            pendingHeader = i;
+            continue;
+        }
+        if ([self isIgnored:i in:c]) continue;
+        if (pendingHeader) {
+            [out addObject:pendingHeader];
+            pendingHeader = nil;
+        }
+        [out addObject:i];
+    }
+    return out;
+}
+
 - (NSArray<ReviewItem*>*)visibleItems {
-    return (_hasScanned && !_scanning) ? [self current].items : @[];
+    if (!(_hasScanned && !_scanning)) return @[];
+    ReviewCategory* c = [self current];
+    if (_visibleCache && _cacheCategory == c && _cacheSource == c.items && _cacheGeneration == _ignoreGeneration)
+        return _visibleCache;
+    _visibleCache = [self filteredItems:c];
+    _cacheCategory = c;
+    _cacheSource = c.items;
+    _cacheGeneration = _ignoreGeneration;
+    return _visibleCache;
+}
+
+- (NSArray<ReviewItem*>*)visibleCheckedItems {
+    NSMutableArray* out = [NSMutableArray array];
+    for (ReviewItem* i in [self visibleItems])
+        if (i.checkable && i.checked) [out addObject:i];
+    return out;
+}
+
+- (void)ignoreListChanged:(NSNotification*)n {
+    ++_ignoreGeneration;
+    [self reloadData];
 }
 
 - (void)reloadData {
@@ -269,7 +334,7 @@
     for (NSUInteger i = 0; i < _categories.count; ++i) {
         ReviewCategory* cat = _categories[i];
         NSUInteger n = 0;
-        for (ReviewItem* item in cat.items) n += !item.header;
+        for (ReviewItem* item in cat.items) n += !item.header && ![self isIgnored:item in:cat];
         NSString* label = !(_hasScanned && !_scanning) ? cat.name
                           : cat.loading            ? [NSString stringWithFormat:@"%@ …", cat.name]
                                                    : [NSString stringWithFormat:@"%@ %lu", cat.name, (unsigned long)n];
@@ -322,6 +387,8 @@
     _selectAll.hidden = !anyCheckable;
     _selectAll.enabled = idle;
     _reveal.hidden = !anyPath;
+    _ignore.hidden = !c.ignorable || !_hasScanned || _scanning;
+    _ignore.enabled = idle && count > 0;
     BOOL showActions = _hasScanned && !_scanning;
     _primary.title = c.primaryAction ?: @"";
     _primary.hidden = c.primaryAction.length == 0 || !showActions;
@@ -498,12 +565,47 @@
 
 - (void)primaryAction:(id)sender {
     ReviewCategory* c = [self current];
-    if (self.onAction) self.onAction(c, c.checkedItems, NO);
+    if (self.onAction) self.onAction(c, [self visibleCheckedItems], NO);
 }
 
 - (void)secondaryAction:(id)sender {
     ReviewCategory* c = [self current];
-    if (self.onAction) self.onAction(c, c.checkedItems, YES);
+    if (self.onAction) self.onAction(c, [self visibleCheckedItems], YES);
+}
+
+- (void)ignoreItems:(NSArray<ReviewItem*>*)items {
+    ReviewCategory* c = [self current];
+    if (!c.ignorable) return;
+    NSMutableArray* paths = [NSMutableArray array];
+    for (ReviewItem* i in items) {
+        if (i.header || !i.path) continue;
+        i.checked = NO;
+        [paths addObject:i.path];
+    }
+    if (!paths.count) return;
+    [CUIgnoreList.shared addPaths:paths place:[self placeFor:c]];
+    self.status = [NSString stringWithFormat:@"%lu개 항목을 무시합니다. 앱 메뉴 › 무시 목록…에서 다시 보이게 할 수 있습니다.",
+                                             (unsigned long)paths.count];
+}
+
+- (void)ignoreChecked:(id)sender {
+    [self ignoreItems:[self visibleCheckedItems]];
+}
+
+- (void)ignoreClicked:(id)sender {
+    NSArray<ReviewItem*>* items = [self visibleItems];
+    NSInteger row = _table.clickedRow;
+    if (row < 0 || row >= (NSInteger)items.count) return;
+    // 여러 줄을 선택한 채로 그중 하나를 오른쪽 클릭하면 선택된 줄 전체
+    NSIndexSet* sel = _table.selectedRowIndexes;
+    NSMutableArray* chosen = [NSMutableArray array];
+    if ([sel containsIndex:(NSUInteger)row] && sel.count > 1)
+        [sel enumerateIndexesUsingBlock:^(NSUInteger r, BOOL* stop) {
+          if (r < items.count) [chosen addObject:items[r]];
+        }];
+    else
+        [chosen addObject:items[(NSUInteger)row]];
+    [self ignoreItems:chosen];
 }
 
 - (NSArray<NSString*>*)pathsForRows:(NSIndexSet*)rows {
@@ -521,7 +623,7 @@
 
 - (void)revealSelected:(id)sender {
     NSMutableArray* paths = [NSMutableArray array];
-    for (ReviewItem* i in [self current].checkedItems)
+    for (ReviewItem* i in [self visibleCheckedItems])
         if (i.path) [paths addObject:i.path];
     if (!paths.count) [paths addObjectsFromArray:[self pathsForRows:_table.selectedRowIndexes]];
     if (paths.count) CURevealInFinder(paths);
@@ -537,6 +639,10 @@
     if (_table.clickedRow < 0 || ![self pathsForRows:[NSIndexSet indexSetWithIndex:(NSUInteger)_table.clickedRow]].count) return;
     [menu addItemWithTitle:@"열기" action:@selector(openClicked:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Finder에서 보기" action:@selector(revealClicked:) keyEquivalent:@""].target = self;
+    if ([self current].ignorable && !_busy) {
+        [menu addItem:NSMenuItem.separatorItem];
+        [menu addItemWithTitle:@"무시하기" action:@selector(ignoreClicked:) keyEquivalent:@""].target = self;
+    }
 }
 
 @end

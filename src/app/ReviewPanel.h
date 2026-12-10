@@ -36,6 +36,7 @@
 @property (nonatomic, strong) NSArray<ReviewItem*>* items;
 @property (nonatomic) NSInteger tag;
 @property (nonatomic) BOOL loading;  // 탭 제목에 개수 대신 "…" 표시
+@property (nonatomic) BOOL ignorable;  // "무시하기"로 항목을 목록에서 숨길 수 있음 (무시 목록에서 되살림)
 - (NSArray<ReviewItem*>*)checkedItems;
 @end
 
