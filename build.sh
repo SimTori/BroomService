@@ -21,6 +21,8 @@ fi
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build -j "$(sysctl -n hw.ncpu)"
+# Info.plist만 바뀌면 링크가 다시 돌지 않아 POST_BUILD 서명이 빠지므로 항상 다시 서명한다
+codesign --force --deep --sign - build/BroomService.app
 
 echo "✔ build/BroomService.app"
 
