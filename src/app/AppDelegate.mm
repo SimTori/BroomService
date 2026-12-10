@@ -1,6 +1,7 @@
 #import "AppDelegate.h"
 
 #import "MainWindowController.h"
+#import "AppUpdate.h"
 #import "IgnoreList.h"
 #import "Permissions.h"
 
@@ -13,6 +14,7 @@
     _windowController = [MainWindowController new];
     [_windowController showWindow:nil];
     [NSApp activateIgnoringOtherApps:YES];
+    CUCheckForUpdateAtLaunch();
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
@@ -31,12 +33,28 @@
     [IgnoreListWindowController.shared showWindow:nil];
 }
 
+- (void)checkForUpdate:(id)sender {
+    CUCheckForUpdateNow();
+}
+
+- (void)toggleAutoUpdateCheck:(id)sender {
+    CUSetUpdateAutoCheckEnabled(!CUUpdateAutoCheckEnabled());
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if (item.action == @selector(toggleAutoUpdateCheck:))
+        item.state = CUUpdateAutoCheckEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
+    return YES;
+}
+
 - (void)buildMenu {
     NSMenu* main = [NSMenu new];
 
     NSMenuItem* appItem = [NSMenuItem new];
     NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"BroomService"];
     [appMenu addItemWithTitle:@"BroomService에 관하여" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [appMenu addItemWithTitle:@"업데이트 확인…" action:@selector(checkForUpdate:) keyEquivalent:@""].target = self;
+    [appMenu addItemWithTitle:@"시작할 때 업데이트 확인" action:@selector(toggleAutoUpdateCheck:) keyEquivalent:@""].target = self;
     [appMenu addItem:NSMenuItem.separatorItem];
     NSMenuItem* perms = [appMenu addItemWithTitle:@"권한 확인…"
                                          action:@selector(openPermissions:)
