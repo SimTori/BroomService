@@ -1,0 +1,368 @@
+#import "ClutterViewController.h"
+
+#include <algorithm>
+#include <ctime>
+#include <map>
+#include <memory>
+#include <set>
+
+#include "ClutterScanner.hpp"
+#import "Permissions.h"
+#import "ReviewPanel.h"
+#import "UIHelpers.h"
+
+namespace {
+enum Category : NSInteger { kDuplicates = 0, kSimilar = 1, kLarge = 2, kDownloads = 3 };
+
+NSString* tildePath(NSString* p) {
+    NSString* home = NSHomeDirectory();
+    return [p hasPrefix:home] ? [@"~" stringByAppendingString:[p substringFromIndex:home.length]] : p;
+}
+
+NSString* number(uint64_t n) {
+    return [NSNumberFormatter localizedStringFromNumber:@(n) numberStyle:NSNumberFormatterDecimalStyle];
+}
+}  // namespace
+
+// 정리함: 중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드.
+// 무엇을 지울지는 전부 사용자가 고른다. 앱은 정보만 보여 주고 아무것도 미리 선택하지 않는다.
+@implementation ClutterViewController {
+    std::shared_ptr<broomservice::ClutterReport> _report;
+    std::shared_ptr<broomservice::ClutterProgress> _progress;
+    NSArray<NSMutableSet<NSString*>*>* _checked;  // 분류별 체크된 경로 (필터를 바꿔도 유지)
+    NSArray<ReviewCategory*>* _categories;
+    ReviewPanel* _panel;
+    NSTimer* _timer;
+    NSDate* _started;
+}
+
+- (void)loadView {
+    _checked = @[ [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set] ];
+    _panel = [[ReviewPanel alloc] initWithTitle:@"정리함"
+                                           hint:@"중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드 폴더를 찾아 보여 줍니다."
+                                       idleText:@"스캔 버튼을 눌러 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 확인하세요."];
+    __weak ClutterViewController* weakSelf = self;
+    _panel.onScan = ^{
+      ClutterViewController* s = weakSelf;
+      if (!s) return;
+      CURequestPermissions(s.view.window, @[ @(CUPermissionDesktop), @(CUPermissionDocuments), @(CUPermissionDownloads) ], ^(BOOL proceed) {
+        if (proceed) [weakSelf startScan];
+      });
+    };
+    _panel.onStop = ^{
+      ClutterViewController* s = weakSelf;
+      if (s && s->_progress) s->_progress->cancel = true;
+    };
+    _panel.onAction = ^(ReviewCategory* c, NSArray<ReviewItem*>* items, BOOL secondary) {
+      [weakSelf trashItems:items category:c];
+    };
+    _panel.onFilterChanged = ^(ReviewCategory* c) {
+      [weakSelf rebuildCategory:c];
+    };
+    self.view = _panel;
+    [self rebuildAll];
+}
+
+// ------------------------------------------------------------------ 스캔
+
+- (void)startScan {
+    if (_progress) return;
+    auto progress = std::make_shared<broomservice::ClutterProgress>();
+    _progress = progress;
+    _started = [NSDate date];
+    _panel.scanning = YES;
+    _panel.status = @"파일을 찾는 중…";
+    _timer = [NSTimer scheduledTimerWithTimeInterval:0.3 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+
+    __weak ClutterViewController* weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      auto report = std::make_shared<broomservice::ClutterReport>(broomservice::scanClutter(broomservice::ClutterOptions{}, *progress));
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf scanFinished:report cancelled:progress->cancel.load()];
+      });
+    });
+}
+
+- (void)tick:(NSTimer*)t {
+    if (!_progress) return;
+    if (_progress->cancel.load()) return;
+    static NSString* const stages[] = {@"파일을 찾는 중", @"중복 파일을 비교하는 중", @"비슷한 이미지를 찾는 중",
+                                       @"다운로드 폴더를 분석하는 중"};
+    int stage = std::clamp(_progress->stage.load(), 0, 3);
+    _panel.status = [NSString stringWithFormat:@"%@… 파일 %@개 확인 (%d/4단계)", stages[stage],
+                                               number(_progress->filesSeen.load()), stage + 1];
+}
+
+- (void)scanFinished:(std::shared_ptr<broomservice::ClutterReport>)report cancelled:(BOOL)cancelled {
+    [_timer invalidate];
+    _timer = nil;
+    _progress.reset();
+    for (NSMutableSet* s in _checked) [s removeAllObjects];
+    double secs = -[_started timeIntervalSinceNow];
+
+    if (cancelled) {
+        // 중지하면 이전 결과(있다면)를 그대로 두고, 아무것도 바꾸지 않는다
+        _panel.scanning = NO;
+        _panel.status = @"스캔을 중지했습니다.";
+        [self rebuildAll];
+        return;
+    }
+    _report = report;
+    _panel.hasScanned = YES;
+    _panel.scanning = NO;
+    [self rebuildAll];
+    _panel.status = [NSString stringWithFormat:@"완료: 파일 %@개 확인 — %.0f초", number(report->filesScanned), secs];
+}
+
+// ------------------------------------------------------------------ 목록
+
+- (void)syncChecks {
+    for (ReviewCategory* c in _categories) {
+        NSMutableSet* set = _checked[(NSUInteger)c.tag];
+        for (ReviewItem* i in c.items) {
+            if (!i.checkable || !i.path) continue;
+            if (i.checked)
+                [set addObject:i.path];
+            else
+                [set removeObject:i.path];
+        }
+    }
+}
+
+- (ReviewItem*)fileItem:(const broomservice::FileRecord&)f category:(NSInteger)cat {
+    ReviewItem* item = [ReviewItem new];
+    NSString* path = CUStr(f.path);
+    item.path = path;
+    item.title = path.lastPathComponent;
+    item.subtitle = tildePath(path.stringByDeletingLastPathComponent);
+    item.column1 = CUBytes(f.size);
+    item.bytes = f.size;
+    item.checkable = YES;
+    item.checked = [_checked[(NSUInteger)cat] containsObject:path];
+    return item;
+}
+
+- (void)buildGroups:(const std::vector<broomservice::FileGroup>&)groups category:(ReviewCategory*)c images:(BOOL)images {
+    NSMutableArray<ReviewItem*>* items = [NSMutableArray array];
+    for (size_t gi = 0; gi < groups.size(); ++gi) {
+        const auto& g = groups[gi];
+        ReviewItem* header = [ReviewItem new];
+        header.header = YES;
+        if (g.folders)
+            header.title = [NSString stringWithFormat:@"내용이 같은 폴더 · 같은 파일 %@개 · 각 %@", number(g.folderFileCount), CUBytes(g.files[0].size)];
+        else if (images)
+            header.title = [NSString stringWithFormat:@"비슷한 이미지 %zu장", g.files.size()];
+        else
+            header.title = [NSString stringWithFormat:@"같은 파일 %zu개 · 각 %@", g.files.size(), CUBytes(g.files[0].size)];
+        [items addObject:header];
+        for (size_t i = 0; i < g.files.size(); ++i) {
+            ReviewItem* item = [self fileItem:g.files[i] category:c.tag];
+            item.tag = (NSInteger)gi;
+            item.wantsThumbnail = images;
+            // 판단에 필요한 사실만 보여 준다 (어느 것을 남길지는 사용자가 정한다)
+            item.column2 = [NSString stringWithFormat:@"수정: %@", CURelativeDate(g.files[i].mtime)];
+            if (g.folders) {
+                item.subtitle = [item.subtitle stringByAppendingString:@" · 폴더"];
+                bool hasUnique = g.uniqueInRemovable > 0 && i != g.keep;
+                if (hasUnique) {
+                    item.column2 = [NSString stringWithFormat:@"이 폴더에만 있는 파일 %@개", number(g.uniqueInRemovable)];
+                    item.column2Color = NSColor.systemOrangeColor;
+                }
+            }
+            [items addObject:item];
+        }
+    }
+    c.items = items;
+}
+
+- (void)rebuildCategory:(ReviewCategory*)c {
+    [self syncChecks];
+    if (!_report) return;
+    const auto& r = *_report;
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    NSMutableArray<ReviewItem*>* items = [NSMutableArray array];
+    if (c.tag == kLarge) {
+        static const int days[] = {0, 30, 90, 365};
+        int limit = days[std::clamp<NSInteger>(c.filterIndex, 0, 3)];
+        for (const auto& lf : r.largeFiles) {
+            if (limit && lf.lastOpened > now - static_cast<int64_t>(limit) * 86400) continue;
+            ReviewItem* item = [self fileItem:lf.file category:kLarge];
+            item.column2 = [NSString stringWithFormat:@"사용: %@", CURelativeDate(lf.lastOpened)];
+            [items addObject:item];
+        }
+        c.items = items;
+    } else if (c.tag == kDownloads) {
+        NSInteger fi = c.filterIndex;
+        NSArray* sources = c.filterTitles.count ? [c.filterTitles subarrayWithRange:NSMakeRange(1, c.filterTitles.count - 1)] : @[];
+        for (const auto& d : r.downloads) {
+            NSString* src = d.source.empty() ? @"출처 알 수 없음" : CUStr(d.source);
+            if (fi > 0 && fi - 1 < (NSInteger)sources.count && ![sources[(NSUInteger)fi - 1] hasPrefix:[src stringByAppendingString:@" ("]])
+                continue;
+            ReviewItem* item = [ReviewItem new];
+            item.path = CUStr(d.path);
+            item.title = CUStr(d.name);
+            item.subtitle = d.url.empty() ? (d.isDirectory ? @"폴더" : @"") : CUStr(d.url);
+            item.column1 = CUBytes(d.size);
+            item.column2 = [NSString stringWithFormat:@"%@ · %@", d.source.empty() ? @"—" : src, CURelativeDate(d.added)];
+            item.bytes = d.size;
+            item.checkable = YES;
+            item.checked = [_checked[kDownloads] containsObject:item.path];
+            [items addObject:item];
+        }
+        c.items = items;
+    }
+}
+
+- (void)rebuildAll {
+    [self syncChecks];
+
+    ReviewCategory* dup = [ReviewCategory new];
+    dup.tag = kDuplicates;
+    dup.name = @"중복 파일";
+    dup.nameColumnTitle = @"파일";
+    dup.column1Title = @"크기";
+    dup.column2Title = @"정보";
+    dup.primaryAction = @"휴지통으로 이동";
+    dup.emptyText = @"중복 파일이 없습니다. ✨";
+
+    ReviewCategory* sim = [ReviewCategory new];
+    sim.tag = kSimilar;
+    sim.name = @"비슷한 이미지";
+    sim.nameColumnTitle = @"이미지";
+    sim.column1Title = @"크기";
+    sim.column2Title = @"정보";
+    sim.info = @"모양이 비슷한 사진입니다 (연사, 보정본, 크기만 다른 사본 등). 사진 앱 보관함 안의 사진은 제외했습니다.";
+    sim.primaryAction = @"휴지통으로 이동";
+    sim.emptyText = @"비슷한 이미지가 없습니다.";
+
+    ReviewCategory* large = [ReviewCategory new];
+    large.tag = kLarge;
+    large.name = @"크고 오래된 파일";
+    large.nameColumnTitle = @"파일";
+    large.column1Title = @"크기";
+    large.column2Title = @"마지막 사용";
+    large.info = @"50 MB 이상인 파일을 크기 순으로 보여 줍니다.";
+    large.primaryAction = @"휴지통으로 이동";
+    large.filterTitles = @[ @"전체", @"30일 이상 사용 안 함", @"90일 이상 사용 안 함", @"1년 이상 사용 안 함" ];
+    large.emptyText = @"조건에 맞는 파일이 없습니다.";
+
+    ReviewCategory* dl = [ReviewCategory new];
+    dl.tag = kDownloads;
+    dl.name = @"다운로드";
+    dl.nameColumnTitle = @"항목";
+    dl.column1Title = @"크기";
+    dl.column2Title = @"내려받은 앱 · 날짜";
+    dl.info = @"다운로드 폴더의 항목을 내려받은 앱(브라우저, 메신저 등)별로 볼 수 있습니다.";
+    dl.primaryAction = @"휴지통으로 이동";
+    dl.emptyText = @"다운로드 폴더가 비어 있습니다.";
+
+    // 이전 필터 선택 유지
+    for (ReviewCategory* old in _categories) {
+        if (old.tag == kLarge) large.filterIndex = old.filterIndex;
+        if (old.tag == kDownloads) dl.filterIndex = old.filterIndex;
+    }
+
+    if (_report) {
+        const auto& r = *_report;
+        dup.info = r.duplicateGroupsTotal > r.duplicates.size()
+                       ? [NSString stringWithFormat:@"내용이 완전히 같은 파일입니다. 큰 것부터 %zu개 묶음을 보여 줍니다 (전체 %zu개).",
+                                                    r.duplicates.size(), r.duplicateGroupsTotal]
+                       : @"내용이 완전히 같은 파일입니다. 남길 것과 지울 것을 직접 고르세요.";
+        [self buildGroups:r.duplicates category:dup images:NO];
+        [self buildGroups:r.similarImages category:sim images:YES];
+
+        std::map<std::string, uint64_t> bySource;
+        for (const auto& d : r.downloads) bySource[d.source] += d.size;
+        std::vector<std::pair<uint64_t, std::string>> sources;
+        for (const auto& [s, b] : bySource) sources.push_back({b, s});
+        std::sort(sources.rbegin(), sources.rend());
+        NSMutableArray* titles = [NSMutableArray arrayWithObject:@"모든 앱"];
+        for (const auto& [b, s] : sources)
+            [titles addObject:[NSString stringWithFormat:@"%@ (%@)", s.empty() ? @"출처 알 수 없음" : CUStr(s), CUBytes(b)]];
+        dl.filterTitles = titles;
+        if (dl.filterIndex >= (NSInteger)titles.count) dl.filterIndex = 0;
+    }
+    _categories = @[ dup, sim, large, dl ];
+    [self rebuildCategory:large];
+    [self rebuildCategory:dl];
+    _panel.categories = _categories;
+}
+
+// ------------------------------------------------------------------ 삭제
+
+- (void)trashItems:(NSArray<ReviewItem*>*)items category:(ReviewCategory*)c {
+    if (!items.count) return;
+
+    // 묶음 전체를 고른 경우: 막지 않고, 사본이 하나도 남지 않는다는 사실만 알려 준다
+    NSString* extraWarning = @"";
+    if (c.tag == kDuplicates || c.tag == kSimilar) {
+        std::map<NSInteger, std::pair<int, int>> perGroup;  // tag → (전체, 체크)
+        for (ReviewItem* i in c.items) {
+            if (i.header) continue;
+            auto& p = perGroup[i.tag];
+            ++p.first;
+            if (i.checked) ++p.second;
+        }
+        int whole = 0;
+        for (const auto& [tag, counts] : perGroup)
+            if (counts.second > 0 && counts.second >= counts.first) ++whole;
+        if (whole > 0)
+            extraWarning = [NSString stringWithFormat:@"\n\n주의: %d개 묶음은 모든 파일을 선택해서, 그 묶음에는 남는 사본이 없습니다.", whole];
+    }
+
+    uint64_t total = 0;
+    NSMutableString* details = [NSMutableString string];
+    NSMutableArray<NSURL*>* urls = [NSMutableArray array];
+    for (ReviewItem* i in items) {
+        total += i.bytes;
+        [urls addObject:[NSURL fileURLWithPath:i.path]];
+        if (details.length < 200000) [details appendFormat:@"%@  %@\n", CUBytes(i.bytes), tildePath(i.path)];
+    }
+    NSString* msg = [NSString stringWithFormat:@"%lu개 항목(%@)을 휴지통으로 옮깁니다. 휴지통을 비우기 전까지는 되돌릴 수 있습니다.%@",
+                                               (unsigned long)items.count, CUBytes(total), extraWarning];
+    if (!CUConfirm(self.view.window, @"선택한 항목을 휴지통으로 옮길까요?", msg, @"휴지통으로 이동", details)) return;
+
+    [_panel setBusy:YES message:@"휴지통으로 옮기는 중…"];
+    __weak ClutterViewController* weakSelf = self;
+    CURecycle(urls, ^(NSArray<NSURL*>* trashed, NSError* error) {
+      ClutterViewController* s = weakSelf;
+      if (!s) return;
+      std::set<std::string> gone;
+      for (NSURL* u in trashed) gone.insert(CUStd(u.path));
+      [s removePaths:gone];
+      [s->_panel setBusy:NO message:[NSString stringWithFormat:@"%lu개 항목을 휴지통으로 옮겼습니다.", (unsigned long)trashed.count]];
+      if (error && trashed.count < urls.count)
+          CUInfo(s.view.window, @"일부 항목을 옮기지 못했습니다", error.localizedDescription);
+    });
+}
+
+- (void)removePaths:(const std::set<std::string>&)gone {
+    auto pruneGroups = [&](std::vector<broomservice::FileGroup>& groups) {
+        std::vector<broomservice::FileGroup> kept;
+        for (auto& g : groups) {
+            std::vector<broomservice::FileRecord> files;
+            for (auto& f : g.files)
+                if (!gone.count(f.path)) files.push_back(f);
+            if (files.size() < 2) continue;
+            g.files = std::move(files);
+            g.keep = 0;
+            kept.push_back(std::move(g));
+        }
+        groups = std::move(kept);
+    };
+    pruneGroups(_report->duplicates);
+    pruneGroups(_report->similarImages);
+    std::erase_if(_report->largeFiles, [&](const auto& l) { return gone.count(l.file.path) > 0; });
+    std::erase_if(_report->downloads, [&](const auto& d) { return gone.count(d.path) > 0; });
+    for (ReviewCategory* c in _categories)
+        for (ReviewItem* i in c.items)
+            if (i.path && gone.count(CUStd(i.path))) i.checked = NO;
+    for (const auto& p : gone)
+        for (NSMutableSet* s in _checked) [s removeObject:CUStr(p)];
+
+    NSInteger selected = _panel.selectedIndex;
+    [self rebuildAll];
+    _panel.selectedIndex = selected;
+}
+
+@end
