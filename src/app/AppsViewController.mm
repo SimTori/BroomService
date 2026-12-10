@@ -681,6 +681,17 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
                            });
 }
 
+- (BOOL)isScanning {
+    return _scanning;
+}
+
+- (void)startScanFromMenu {
+    if (_scanning) return;
+    CURequestPermissions(self.view.window, @[ @(CUPermissionAppData) ], ^(BOOL proceed) {
+      if (proceed) [self startScan:nil];
+    });
+}
+
 - (void)stopScan {
     if (_cancel) *_cancel = true;
     _cancel.reset();

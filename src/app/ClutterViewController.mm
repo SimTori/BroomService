@@ -66,6 +66,14 @@ NSString* number(uint64_t n) {
 
 // ------------------------------------------------------------------ 스캔
 
+- (BOOL)isScanning {
+    return _progress != nullptr;
+}
+
+- (void)startScanFromMenu {
+    if (!_progress && _panel.onScan) _panel.onScan();
+}
+
 - (void)startScan {
     if (_progress) return;
     auto progress = std::make_shared<broomservice::ClutterProgress>();

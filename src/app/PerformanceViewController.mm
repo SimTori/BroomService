@@ -229,6 +229,14 @@ BOOL appRunning(NSString* bundleId) {
     return items;
 }
 
+- (BOOL)isScanning {
+    return _cancel != nullptr;
+}
+
+- (void)startScanFromMenu {
+    if (!_cancel && _panel.onScan) _panel.onScan();
+}
+
 - (void)startScan {
     if (_cancel) return;
     auto cancel = std::make_shared<std::atomic<bool>>(false);

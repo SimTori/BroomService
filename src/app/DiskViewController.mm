@@ -183,6 +183,14 @@
     [PermissionsWindowController.shared showWindow:nil];
 }
 
+- (BOOL)isScanning {
+    return _progress != nullptr;
+}
+
+- (void)startScanFromMenu {
+    if (!_progress) [self askAndScan:nil];
+}
+
 - (void)askAndScan:(id)sender {
     // 고른 위치와 겹치는 권한만 묻는다 (사용자 폴더는 디스크 전체·홈 폴더 스캔에 들어간다)
     NSString* root = _targetPopup.indexOfSelectedItem == 1 ? @"/" : NSHomeDirectory();

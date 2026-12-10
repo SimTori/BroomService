@@ -4,22 +4,35 @@
 #import "AppUpdate.h"
 #import "IgnoreList.h"
 #import "Permissions.h"
+#import "StatusMenu.h"
 #import "UIHelpers.h"
 
 @implementation AppDelegate {
     MainWindowController* _windowController;
+    CUStatusMenu* _statusMenu;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)notification {
     [self buildMenu];
     _windowController = [MainWindowController new];
     [_windowController showWindow:nil];
+    _statusMenu = [[CUStatusMenu alloc] initWithWindowController:_windowController];
     [NSApp activateIgnoringOtherApps:YES];
     CUCheckForUpdateAtLaunch();
 }
 
+// 메뉴 막대 아이콘이 있으면 창을 닫아도 앱은 남는다 (아이콘에서 다시 열 수 있음)
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
+    return !_statusMenu.visible;
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)sender hasVisibleWindows:(BOOL)flag {
+    if (!flag) [_windowController showWindow:nil];
     return YES;
+}
+
+- (void)toggleStatusItem:(id)sender {
+    [_statusMenu setVisible:!_statusMenu.visible];
 }
 
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app {
@@ -66,6 +79,8 @@
         NSString* current = CUAppLanguage();
         item.state = (lang == nil ? current == nil : [lang isEqualToString:current]) ? NSControlStateValueOn : NSControlStateValueOff;
     }
+    if (item.action == @selector(toggleStatusItem:))
+        item.state = _statusMenu.visible ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleAutoUpdateCheck:))
         item.state = CUUpdateAutoCheckEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
     return YES;
@@ -86,6 +101,7 @@
     perms.target = self;
     NSMenuItem* ignore = [appMenu addItemWithTitle:L(@"무시 목록…") action:@selector(openIgnoreList:) keyEquivalent:@""];
     ignore.target = self;
+    [appMenu addItemWithTitle:L(@"메뉴 막대 아이콘 보기") action:@selector(toggleStatusItem:) keyEquivalent:@""].target = self;
     NSMenuItem* langItem = [appMenu addItemWithTitle:L(@"언어") action:nil keyEquivalent:@""];
     NSMenu* langMenu = [[NSMenu alloc] initWithTitle:L(@"언어")];
     for (NSArray* l in @[ @[ L(@"시스템 설정 따르기"), NSNull.null ], @[ @"한국어", @"ko" ], @[ @"English", @"en" ] ]) {

@@ -61,6 +61,7 @@ set(APP_SOURCES
   src/app/HistoryViewController.mm
   src/app/IgnoreList.mm
   src/app/AppUpdate.mm
+  src/app/StatusMenu.mm
 )
 set(APP_STRINGS_EN resources/en.lproj/Localizable.strings resources/en.lproj/InfoPlist.strings)
 set(APP_STRINGS_KO resources/ko.lproj/Localizable.strings)

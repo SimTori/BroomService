@@ -12,6 +12,7 @@
 
 @interface SidebarViewController : NSViewController <NSTableViewDataSource, NSTableViewDelegate>
 @property (nonatomic, copy) void (^onSelect)(NSInteger index);
+- (void)selectIndex:(NSInteger)index;
 @end
 
 @implementation SidebarViewController {
@@ -66,6 +67,11 @@
         [scroll.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
     ]];
     self.view = root;
+}
+
+- (void)selectIndex:(NSInteger)index {
+    (void)self.view;
+    [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)index] byExtendingSelection:NO];
 }
 
 - (void)viewDidAppear {
@@ -161,6 +167,7 @@
     NSSplitViewController* _split;
     ContentContainerController* _content;
     NSArray<NSViewController*>* _pages;
+    SidebarViewController* _sidebar;
 }
 
 - (instancetype)init {
@@ -171,6 +178,7 @@
                     backing:NSBackingStoreBuffered
                       defer:NO];
     window.title = @"BroomService";
+    window.releasedWhenClosed = NO;  // 메뉴 막대 아이콘에서 다시 열 수 있게 닫아도 남겨 둔다
     window.titleVisibility = NSWindowTitleHidden;
     window.titlebarAppearsTransparent = YES;
     window.minSize = NSMakeSize(980, 620);
@@ -183,6 +191,7 @@
                     [HistoryViewController new] ];
 
         SidebarViewController* sidebar = [SidebarViewController new];
+        _sidebar = sidebar;
         _content = [ContentContainerController new];
 
         _split = [NSSplitViewController new];
@@ -207,6 +216,27 @@
         window.frameAutosaveName = @"BroomServiceMainWindow";
     }
     return self;
+}
+
+- (void)showPage:(CUPage)page {
+    if (page < 0 || page >= (NSInteger)_pages.count) return;
+    [self showWindow:nil];
+    [self.window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    [_sidebar selectIndex:page];
+    [_content showChild:_pages[(NSUInteger)page]];
+}
+
+- (BOOL)isScanningPage:(CUPage)page {
+    if (page < 0 || page >= (NSInteger)_pages.count) return NO;
+    id p = _pages[(NSUInteger)page];
+    return [p conformsToProtocol:@protocol(CUScanPage)] && [(id<CUScanPage>)p isScanning];
+}
+
+- (void)scanPage:(CUPage)page {
+    [self showPage:page];
+    id p = _pages[(NSUInteger)page];
+    if ([p conformsToProtocol:@protocol(CUScanPage)] && ![(id<CUScanPage>)p isScanning]) [(id<CUScanPage>)p startScanFromMenu];
 }
 
 @end
