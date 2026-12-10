@@ -13,6 +13,7 @@
 #include "Util.hpp"
 #import "IgnoreList.h"
 #import "Permissions.h"
+#import "ScanCompare.h"
 #import "UIHelpers.h"
 
 typedef NS_ENUM(NSInteger, AppsMode) {
@@ -90,6 +91,8 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     std::shared_ptr<std::atomic<bool>> _cancel;  // 진행 중인 스캔/업데이트 확인의 중지 플래그
     NSProgressIndicator* _spinner;
     NSTextField* _status;
+    NSTextField* _compareLabel;
+    NSString* _comparisons[3];  // 탭별 지난 스캔과 비교한 문장
     NSTextField* _summary;
     NSTextField* _hint;
     NSButton* _selectAllButton;
@@ -140,9 +143,16 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     _spinner.displayedWhenStopped = NO;
     _spinner.translatesAutoresizingMaskIntoConstraints = NO;
     _status = CULabel(@"", 12, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    _status.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_status setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                                      forOrientation:NSLayoutConstraintOrientationHorizontal];
 
     NSStackView* header = CUHStack(@[ CUVStack(@[ title, _hint ], 4), CUSpacer(), _scanButton ], 12);
-    NSStackView* toolbar = CUHStack(@[ _segment, _filterPopup, CUSpacer(), _spinner, _status ], 10);
+    _compareLabel = CULabel(@"", 12, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    _compareLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_compareLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow + 1
+                                            forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView* toolbar = CUHStack(@[ _segment, _filterPopup, _compareLabel, CUSpacer(), _spinner, _status ], 10);
 
     // 테이블
     _table = [NSTableView new];
@@ -387,6 +397,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
     }
 
     _filterPopup.hidden = _mode != AppsModeApps;
+    _compareLabel.stringValue = (_hasScanned && !_scanning && _comparisons[_mode]) ? _comparisons[_mode] : @"";
     _emptyView.hidden = !_rows.empty();
     if (!_hasScanned) {
         _emptyLabel.stringValue = L(@"스캔 버튼을 눌러 설치된 앱을 확인하세요.");
@@ -752,6 +763,13 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         s->_updateChecked.clear();
         s->_scanning = NO;
         s->_hasScanned = YES;
+        // 지난 스캔과 비교하고 이번 합계를 저장한다 (업데이트는 확인이 끝난 뒤)
+        uint64_t appBytes = 0, leftBytes = 0;
+        for (const auto& a : s->_apps) appBytes += a.sizeBytes;
+        for (const auto& l : s->_leftovers) leftBytes += l.sizeBytes;
+        s->_comparisons[AppsModeApps] = CUCompareTotals(@"앱 정리 › 앱", s->_apps.size(), appBytes);
+        s->_comparisons[AppsModeLeftovers] = CUCompareTotals(@"앱 정리 › 찌꺼기 파일", s->_leftovers.size(), leftBytes);
+        s->_comparisons[AppsModeUpdates] = nil;
         [s refresh];
         if (!s->_rows.empty()) [s->_table scrollRowToVisible:0];
         [s startUpdateCheck:cancel];
@@ -774,6 +792,7 @@ int64_t effectiveLastUse(const broomservice::AppInfo& a) { return a.lastUsed ? a
         s->_updates = report->updates;
         s->_updateChecked.assign(s->_updates.size(), false);
         s->_checkingUpdates = NO;
+        s->_comparisons[AppsModeUpdates] = CUCompareTotals(@"앱 정리 › 업데이트", s->_updates.size(), 0);
         uint64_t leftoverBytes = 0;
         for (const auto& l : s->_leftovers) leftoverBytes += l.sizeBytes;
         [s setBusy:NO

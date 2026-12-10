@@ -66,6 +66,7 @@
     NSPopUpButton* _filter;
     NSProgressIndicator* _spinner;
     NSTextField* _statusLabel;
+    NSTextField* _compareLabel;
     NSTableView* _table;
     NSView* _emptyView;
     NSTextField* _emptyLabel;
@@ -140,7 +141,11 @@
                                            forOrientation:NSLayoutConstraintOrientationHorizontal];
 
     NSStackView* header = CUHStack(@[ CUVStack(@[ title, _hint ], 4), CUSpacer(), _scanButton ], 12);
-    NSStackView* toolbar = CUHStack(@[ _segment, _filter, CUSpacer(), _spinner, _statusLabel ], 10);
+    _compareLabel = CULabel(@"", 12, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    _compareLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_compareLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow + 1
+                                            forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView* toolbar = CUHStack(@[ _segment, _filter, _compareLabel, CUSpacer(), _spinner, _statusLabel ], 10);
 
     _table = [NSTableView new];
     _table.style = NSTableViewStyleInset;
@@ -345,6 +350,7 @@
     if (_categories.count) _segment.selectedSegment = _selectedIndex;
 
     _hint.stringValue = (_hasScanned && c.info.length) ? c.info : (_defaultHint ?: @"");
+    _compareLabel.stringValue = (_hasScanned && !_scanning && c.comparison.length) ? c.comparison : @"";
 
     [_filter removeAllItems];
     _filter.hidden = c.filterTitles.count == 0 || !_hasScanned;

@@ -446,3 +446,8 @@
 "매주 월요일 오전 10시" = "Every Monday at 10 AM";
 "매월 1일 오전 10시" = "On the 1st of Every Month at 10 AM";
 "다음 알림: %@" = "Next reminder: %@";
+"항목 %@%ld개" = "%@%ld items";
+"지난 스캔(%@)보다 %@" = "%2$@ since last scan (%1$@)";
+"지난 스캔(%@)과 같음" = "Same as last scan (%@)";
+"지난 스캔(%@)과 비슷함" = "About the same as last scan (%@)";
+" · 지난번보다 %@" = " · %@ since last scan";

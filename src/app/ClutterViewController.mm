@@ -9,6 +9,7 @@
 #include "ClutterScanner.hpp"
 #import "Permissions.h"
 #import "ReviewPanel.h"
+#import "ScanCompare.h"
 #import "UIHelpers.h"
 
 namespace {
@@ -31,6 +32,7 @@ NSString* number(uint64_t n) {
     std::shared_ptr<broomservice::ClutterProgress> _progress;
     NSArray<NSMutableSet<NSString*>*>* _checked;  // 분류별 체크된 경로 (필터를 바꿔도 유지)
     NSArray<ReviewCategory*>* _categories;
+    NSDictionary<NSString*, NSString*>* _comparisons;  // 탭 identifier → 지난 스캔과 비교한 문장
     ReviewPanel* _panel;
     NSTimer* _timer;
     NSDate* _started;
@@ -119,6 +121,23 @@ NSString* number(uint64_t n) {
     _report = report;
     _panel.hasScanned = YES;
     _panel.scanning = NO;
+    [self rebuildAll];
+    // 탭별 합계를 지난 스캔과 비교하고 이번 합계를 저장한다 (필터와 무관하게 스캔 전체 기준)
+    NSMutableDictionary* cmp = [NSMutableDictionary dictionary];
+    auto record = [&](NSString* identifier, NSUInteger count, uint64_t bytes) {
+        if (NSString* t = CUCompareTotals([@"정리함 › " stringByAppendingString:identifier], count, bytes)) cmp[identifier] = t;
+    };
+    record(@"중복 파일", report->duplicateGroupsTotal, report->duplicateBytesTotal);
+    uint64_t simBytes = 0, largeBytes = 0, dlBytes = 0, devBytes = 0;
+    for (const auto& g : report->similarImages) simBytes += g.reclaimable();
+    for (const auto& f : report->largeFiles) largeBytes += f.file.size;
+    for (const auto& d : report->downloads) dlBytes += d.size;
+    for (const auto& d : report->devCaches) devBytes += d.size;
+    record(@"비슷한 이미지", report->similarImages.size(), simBytes);
+    record(@"크고 오래된 파일", report->largeFiles.size(), largeBytes);
+    record(@"다운로드", report->downloads.size(), dlBytes);
+    record(@"개발 도구", report->devCaches.size(), devBytes);
+    _comparisons = cmp;
     [self rebuildAll];
     _panel.status = [NSString stringWithFormat:L(@"완료: 파일 %@개 확인 — %.0f초"), number(report->filesScanned), secs];
 }
@@ -360,6 +379,7 @@ NSString* number(uint64_t n) {
     [self rebuildCategory:large];
     [self rebuildCategory:dl];
     [self rebuildCategory:dev];
+    for (ReviewCategory* c in _categories) c.comparison = _comparisons[c.identifier];
     _panel.categories = _categories;
 }
 

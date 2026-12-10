@@ -6,6 +6,7 @@
 #import "MemoryViews.h"
 #import "TreemapView.h"
 #import "Permissions.h"
+#import "ScanCompare.h"
 #import "UIHelpers.h"
 
 @interface DiskViewController () <NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate>
@@ -16,6 +17,7 @@
     broomservice::DiskNode* _current;
     std::shared_ptr<broomservice::ScanProgress> _progress;
     NSString* _rootPath;
+    CUDiskSnapshot* _previous;  // 같은 위치의 지난 스캔 (비교용)
     BOOL _wholeDisk;
 
     NSPopUpButton* _targetPopup;
@@ -292,6 +294,8 @@
     _treemap.placeholder = nil;
     _root = std::move(root);
     if (_wholeDisk) _root->name = "/";
+    // 끝까지 마친 스캔만 저장하고 비교한다 (중지한 스캔은 일부만 센 것이라 비교하면 틀린다)
+    _previous = cancelled ? nil : CUDiskSnapshotSwap(_rootPath, _root.get());
     [self showNode:_root.get()];
 
     NSTimeInterval elapsed = -[_scanStart timeIntervalSinceNow];
@@ -303,11 +307,31 @@
     if (errors > 0)
         summary = [summary stringByAppendingFormat:L(@" · 접근할 수 없는 폴더 %llu개 (권한이 없거나 제외한 폴더)"),
                                                    (unsigned long long)errors];
+    if (_previous) {
+        NSString* delta = CUDeltaText((int64_t)_root->size - (int64_t)_previous.total);
+        NSString* date = [CUDateFormatter(@"MMMd") stringFromDate:_previous.date];
+        summary = [summary stringByAppendingFormat:@" · %@",
+                                                   delta ? [NSString stringWithFormat:L(@"지난 스캔(%@)보다 %@"), date, delta]
+                                                         : [NSString stringWithFormat:L(@"지난 스캔(%@)과 비슷함"), date]];
+    }
     _status.stringValue = summary;
     [self updateVolumeInfo];
 }
 
 // ------------------------------------------------------------------ 탐색
+
+// 지난 스캔보다 늘거나 줄어든 크기 (지난 기록이 없거나 1 MB 미만 차이면 nil)
+- (NSString*)deltaForNode:(const broomservice::DiskNode*)n {
+    if (!_previous || n->isAggregate) return nil;
+    NSString* p = CUStr(n->path());
+    int64_t old = [_previous sizeForPath:p];
+    if (old < 0) {
+        // 지난번에 하위 항목까지 기록한 폴더에 없던 항목: 새로 생겼거나 1 MB보다 작았다
+        if (!n->parent || ![_previous recordedChildrenOf:CUStr(n->parent->path())]) return nil;
+        old = 0;
+    }
+    return CUDeltaText((int64_t)n->size - old);
+}
 
 - (void)showNode:(broomservice::DiskNode*)node {
     if (!node || !node->isDir) return;
@@ -335,6 +359,8 @@
     _sizeLabel.stringValue = [NSString stringWithFormat:L(@"%@ · 파일 %@개"), CUBytes(_current->size),
                                                        [NSNumberFormatter localizedStringFromNumber:@(_current->fileCount)
                                                                                         numberStyle:NSNumberFormatterDecimalStyle]];
+    if (NSString* d = [self deltaForNode:_current])
+        _sizeLabel.stringValue = [_sizeLabel.stringValue stringByAppendingFormat:L(@" · 지난번보다 %@"), d];
     _upButton.enabled = _current->parent != nullptr;
 }
 
@@ -347,6 +373,8 @@
     double pct = (_current && _current->size) ? 100.0 * (double)node->size / (double)_current->size : 0;
     NSString* kind = node->isAggregate ? L(@"작은 파일 묶음") : node->isDir ? L(@"폴더") : L(@"파일");
     _status.stringValue = [NSString stringWithFormat:@"%@ — %@ (%.1f%%) · %@", CUStr(node->path()), CUBytes(node->size), pct, kind];
+    if (NSString* d = [self deltaForNode:node])
+        _status.stringValue = [_status.stringValue stringByAppendingFormat:L(@" · 지난번보다 %@"), d];
 }
 
 - (void)selectInList:(broomservice::DiskNode*)node {
@@ -383,9 +411,14 @@
         NSTextField* size = CULabel(@"", 12, NSFontWeightMedium, NSColor.secondaryLabelColor);
         size.alignment = NSTextAlignmentRight;
         size.identifier = @"size";
+        NSTextField* delta = CULabel(@"", 11, NSFontWeightMedium, NSColor.secondaryLabelColor);
+        delta.alignment = NSTextAlignmentRight;
+        delta.identifier = @"delta";
+        [delta setContentCompressionResistancePriority:NSLayoutPriorityRequired
+                                        forOrientation:NSLayoutConstraintOrientationHorizontal];
         [size setContentCompressionResistancePriority:NSLayoutPriorityRequired
                                        forOrientation:NSLayoutConstraintOrientationHorizontal];
-        for (NSView* v in @[ swatch, icon, name, size ]) [cell addSubview:v];
+        for (NSView* v in @[ swatch, icon, name, delta, size ]) [cell addSubview:v];
         cell.imageView = icon;
         cell.textField = name;
         [NSLayoutConstraint activateConstraints:@[
@@ -399,7 +432,9 @@
             [icon.heightAnchor constraintEqualToConstant:18],
             [name.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:6],
             [name.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-            [size.leadingAnchor constraintGreaterThanOrEqualToAnchor:name.trailingAnchor constant:6],
+            [delta.leadingAnchor constraintGreaterThanOrEqualToAnchor:name.trailingAnchor constant:6],
+            [delta.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+            [size.leadingAnchor constraintEqualToAnchor:delta.trailingAnchor constant:8],
             [size.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-4],
             [size.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
         ]];
@@ -415,6 +450,11 @@
         if ([v.identifier isEqualToString:@"swatch"])
             v.layer.backgroundColor = [TreemapView colorForIndex:row node:n].CGColor;
         if ([v.identifier isEqualToString:@"size"]) ((NSTextField*)v).stringValue = CUBytes(n->size);
+        if ([v.identifier isEqualToString:@"delta"]) {
+            NSString* d = [self deltaForNode:n];
+            ((NSTextField*)v).stringValue = d ?: @"";
+            ((NSTextField*)v).textColor = [d hasPrefix:@"+"] ? NSColor.systemOrangeColor : NSColor.systemGreenColor;
+        }
     }
     return cell;
 }
