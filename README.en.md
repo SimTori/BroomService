@@ -54,13 +54,11 @@ The app is open source and not notarized by Apple. You can also [build it yourse
 
 Scans your Desktop, Documents, Downloads, Pictures, Movies, and Music folders and shows the results by tab.
 
-| Tab | What it shows |
-|:--|:--|
-| Duplicates | Files with identical content (size → first/last 64 KB hash → full SHA-256). Folders copied as a whole are grouped as one item. |
-| Similar Images | Bursts, edits, and resized copies found with dHash |
-| Large & Old Files | 50 MB or more, filter by last use |
-| Downloads | Grouped by the app that downloaded them (quarantine info) |
-| Developer Tools | Caches from Xcode, Simulator, Homebrew, npm, pip, Gradle, JetBrains, VS Code and more, by tool, with whether each is recreated |
+- **Duplicates** — Files with identical content (size → first/last 64 KB hash → full SHA-256). Folders copied as a whole are grouped as one item.
+- **Similar Images** — Bursts, edits, and resized copies found with dHash
+- **Large & Old Files** — 50 MB or more, filter by last use
+- **Downloads** — Grouped by the app that downloaded them (quarantine info)
+- **Developer Tools** — Caches from Xcode, Simulator, Homebrew, npm, pip, Gradle, JetBrains, VS Code and more, by tool, with whether each is recreated
 
 ### 💽 Disk Usage
 
@@ -82,14 +80,12 @@ Records items BroomService moved to the Trash, by date and source. **Show in Tra
 
 ### ✨ More
 
-| | |
-|:--|:--|
-| **Compare with Last Time** | The next scan shows what changed. Apps and Clutter show it per tab, like "+1.2 GB · +3 items since last scan (Dec 3)"; Disk Usage shows how much each folder grew (orange) or shrank (green). Stopped scans aren't compared. |
-| **Ignore List** | Hide items you've decided to keep with **Ignore**. Files are never touched; show them again from the app menu › **Ignore List…**. |
-| **Menu Bar Icon** | See free disk space and memory in use, and start any scan. You can show free space or memory next to the icon, and the app keeps running after you close the window. |
-| **Checkup Reminder** | One "time for a checkup" notification every Monday or on the 1st of every month at 10 AM (off by default). It never scans or deletes anything. |
-| **Update Check** | The app menu › **Check for Updates…** compares with GitHub Releases. If there's a new version it opens the release page; you install it yourself. Checking at launch is opt-in. |
-| **한국어 / English** | Follows your macOS language by default; change it in the app menu › **Language**. |
+- **Compare with Last Time** — The next scan shows what changed. Apps and Clutter show it per tab, like "+1.2 GB · +3 items since last scan (Dec 3)"; Disk Usage shows how much each folder grew (orange) or shrank (green). Stopped scans aren't compared.
+- **Ignore List** — Hide items you've decided to keep with **Ignore**. Files are never touched; show them again from the app menu › **Ignore List…**.
+- **Menu Bar Icon** — See free disk space and memory in use, and start any scan. You can show free space or memory next to the icon, and the app keeps running after you close the window.
+- **Checkup Reminder** — One "time for a checkup" notification every Monday or on the 1st of every month at 10 AM (off by default). It never scans or deletes anything.
+- **Update Check** — The app menu › **Check for Updates…** compares with GitHub Releases. If there's a new version it opens the release page; you install it yourself. Checking at launch is opt-in.
+- **한국어 / English** — Follows your macOS language by default; change it in the app menu › **Language**.
 
 ## Permissions
 
