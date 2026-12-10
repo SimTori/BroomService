@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BSUpdateRepository</key>
+	<string>SimTori/BroomService</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ko</string>
 	<key>CFBundleDisplayName</key>
@@ -19,21 +21,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
-	<key>BSUpdateRepository</key>
-	<string>SimTori/BroomService</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
-	<key>NSHumanReadableCopyright</key>
-	<string>BroomService — Mac 정리 도구</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>로그인 항목을 읽고 제거하기 위해 System Events를 사용합니다.</string>
 	<key>NSDesktopFolderUsageDescription</key>
@@ -42,9 +36,15 @@
 	<string>문서 폴더의 용량을 분석하기 위해 필요합니다.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>다운로드 폴더의 용량을 분석하기 위해 필요합니다.</string>
-	<key>NSRemovableVolumesUsageDescription</key>
-	<string>외장 디스크의 용량을 분석하기 위해 필요합니다.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>BroomService — Mac 정리 도구</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>네트워크 볼륨의 용량을 분석하기 위해 필요합니다.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>외장 디스크의 용량을 분석하기 위해 필요합니다.</string>
 </dict>
 </plist>
