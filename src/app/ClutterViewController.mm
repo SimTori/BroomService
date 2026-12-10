@@ -12,7 +12,7 @@
 #import "UIHelpers.h"
 
 namespace {
-enum Category : NSInteger { kDuplicates = 0, kSimilar = 1, kLarge = 2, kDownloads = 3 };
+enum Category : NSInteger { kDuplicates = 0, kSimilar = 1, kLarge = 2, kDownloads = 3, kDevTools = 4 };
 
 NSString* tildePath(NSString* p) {
     NSString* home = NSHomeDirectory();
@@ -24,7 +24,7 @@ NSString* number(uint64_t n) {
 }
 }  // namespace
 
-// 정리함: 중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드.
+// 정리함: 중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드, 개발 도구.
 // 무엇을 지울지는 전부 사용자가 고른다. 앱은 정보만 보여 주고 아무것도 미리 선택하지 않는다.
 @implementation ClutterViewController {
     std::shared_ptr<broomservice::ClutterReport> _report;
@@ -37,9 +37,9 @@ NSString* number(uint64_t n) {
 }
 
 - (void)loadView {
-    _checked = @[ [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set] ];
+    _checked = @[ [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set], [NSMutableSet set] ];
     _panel = [[ReviewPanel alloc] initWithTitle:@"정리함"
-                                           hint:@"중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드 폴더를 찾아 보여 줍니다."
+                                           hint:@"중복 파일, 비슷한 이미지, 크고 오래된 파일, 다운로드 폴더, 개발 도구 캐시를 찾아 보여 줍니다."
                                        idleText:@"스캔 버튼을 눌러 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 확인하세요."];
     __weak ClutterViewController* weakSelf = self;
     _panel.onScan = ^{
@@ -87,9 +87,9 @@ NSString* number(uint64_t n) {
     if (!_progress) return;
     if (_progress->cancel.load()) return;
     static NSString* const stages[] = {@"파일을 찾는 중", @"중복 파일을 비교하는 중", @"비슷한 이미지를 찾는 중",
-                                       @"다운로드 폴더를 분석하는 중"};
-    int stage = std::clamp(_progress->stage.load(), 0, 3);
-    _panel.status = [NSString stringWithFormat:@"%@… 파일 %@개 확인 (%d/4단계)", stages[stage],
+                                       @"다운로드 폴더를 분석하는 중", @"개발 도구 캐시를 확인하는 중"};
+    int stage = std::clamp(_progress->stage.load(), 0, 4);
+    _panel.status = [NSString stringWithFormat:@"%@… 파일 %@개 확인 (%d/5단계)", stages[stage],
                                                number(_progress->filesSeen.load()), stage + 1];
 }
 
@@ -210,6 +210,43 @@ NSString* number(uint64_t n) {
             [items addObject:item];
         }
         c.items = items;
+    } else if (c.tag == kDevTools) {
+        // 도구별로 묶어 보여 준다 (도구 합계가 큰 순)
+        std::map<std::string, uint64_t> byTool;
+        for (const auto& d : r.devCaches) byTool[d.tool] += d.size;
+        std::vector<std::pair<uint64_t, std::string>> tools;
+        for (const auto& [t, b] : byTool) tools.push_back({b, t});
+        std::sort(tools.rbegin(), tools.rend());
+        NSInteger fi = c.filterIndex;
+        NSInteger group = 0;
+        for (const auto& [toolBytes, tool] : tools) {
+            ++group;
+            if (fi > 0 && fi != group) continue;
+            NSMutableArray<ReviewItem*>* rows = [NSMutableArray array];
+            for (const auto& d : r.devCaches) {
+                if (d.tool != tool) continue;
+                ReviewItem* item = [ReviewItem new];
+                item.path = CUStr(d.path);
+                item.title = CUStr(d.label);
+                item.subtitle = tildePath(item.path);
+                item.icon = [NSWorkspace.sharedWorkspace iconForFile:item.path];
+                item.column1 = CUBytes(d.size);
+                item.column2 = CUStr(d.note);
+                if (!d.regenerates) item.column2Color = NSColor.systemOrangeColor;
+                item.bytes = d.size;
+                item.checkable = YES;
+                item.tag = group;
+                item.checked = [_checked[kDevTools] containsObject:item.path];
+                [rows addObject:item];
+            }
+            ReviewItem* header = [ReviewItem new];
+            header.header = YES;
+            header.tag = group;
+            header.title = [NSString stringWithFormat:@"%@ · %@ · %lu개", CUStr(tool), CUBytes(toolBytes), (unsigned long)rows.count];
+            [items addObject:header];
+            [items addObjectsFromArray:rows];
+        }
+        c.items = items;
     }
 }
 
@@ -256,10 +293,21 @@ NSString* number(uint64_t n) {
     dl.primaryAction = @"휴지통으로 이동";
     dl.emptyText = @"다운로드 폴더가 비어 있습니다.";
 
+    ReviewCategory* dev = [ReviewCategory new];
+    dev.tag = kDevTools;
+    dev.name = @"개발 도구";
+    dev.nameColumnTitle = @"항목 · 위치";
+    dev.column1Title = @"크기";
+    dev.column2Title = @"지우면";
+    dev.info = @"개발 도구가 만든 캐시입니다. 대부분 다시 만들어지지만 첫 빌드가 느려질 수 있습니다. 도구를 끄고 지우세요.";
+    dev.primaryAction = @"휴지통으로 이동";
+    dev.emptyText = @"개발 도구 캐시가 없습니다.";
+
     // 이전 필터 선택 유지
     for (ReviewCategory* old in _categories) {
         if (old.tag == kLarge) large.filterIndex = old.filterIndex;
         if (old.tag == kDownloads) dl.filterIndex = old.filterIndex;
+        if (old.tag == kDevTools) dev.filterIndex = old.filterIndex;
     }
 
     if (_report) {
@@ -281,10 +329,21 @@ NSString* number(uint64_t n) {
             [titles addObject:[NSString stringWithFormat:@"%@ (%@)", s.empty() ? @"출처 알 수 없음" : CUStr(s), CUBytes(b)]];
         dl.filterTitles = titles;
         if (dl.filterIndex >= (NSInteger)titles.count) dl.filterIndex = 0;
+
+        std::map<std::string, uint64_t> byTool;
+        for (const auto& d : r.devCaches) byTool[d.tool] += d.size;
+        std::vector<std::pair<uint64_t, std::string>> tools;
+        for (const auto& [t, b] : byTool) tools.push_back({b, t});
+        std::sort(tools.rbegin(), tools.rend());
+        NSMutableArray* toolTitles = [NSMutableArray arrayWithObject:@"모든 도구"];
+        for (const auto& [b, t] : tools) [toolTitles addObject:[NSString stringWithFormat:@"%@ (%@)", CUStr(t), CUBytes(b)]];
+        dev.filterTitles = toolTitles;
+        if (dev.filterIndex >= (NSInteger)toolTitles.count) dev.filterIndex = 0;
     }
-    _categories = @[ dup, sim, large, dl ];
+    _categories = @[ dup, sim, large, dl, dev ];
     [self rebuildCategory:large];
     [self rebuildCategory:dl];
+    [self rebuildCategory:dev];
     _panel.categories = _categories;
 }
 
@@ -356,6 +415,7 @@ NSString* number(uint64_t n) {
     pruneGroups(_report->similarImages);
     std::erase_if(_report->largeFiles, [&](const auto& l) { return gone.count(l.file.path) > 0; });
     std::erase_if(_report->downloads, [&](const auto& d) { return gone.count(d.path) > 0; });
+    std::erase_if(_report->devCaches, [&](const auto& d) { return gone.count(d.path) > 0; });
     for (ReviewCategory* c in _categories)
         for (ReviewItem* i in c.items)
             if (i.path && gone.count(CUStd(i.path))) i.checked = NO;

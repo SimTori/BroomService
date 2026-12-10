@@ -1,5 +1,5 @@
 // BroomService 코어 엔진을 터미널에서 확인하기 위한 도구.
-//   broomservice-cli apps | leftovers | updates | memory | disk <path>
+//   broomservice-cli apps | leftovers | updates | memory | disk <path> | clutter | devcaches | launch
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -86,6 +86,14 @@ int main(int argc, char** argv) {
         std::printf("downloads: %zu, %s\n", r.downloads.size(), formatBytes(dl).c_str());
         for (size_t i = 0; i < r.downloads.size() && i < 5; ++i)
             std::printf("   %s  [%s] %s\n", formatBytes(r.downloads[i].size).c_str(), r.downloads[i].source.c_str(), r.downloads[i].name.c_str());
+    } else if (cmd == "devcaches") {
+        uint64_t total = 0;
+        for (const auto& i : scanDevCaches()) {
+            total += i.size;
+            std::printf("  %10s  %-14s %s%s\n", formatBytes(i.size).c_str(), i.tool.c_str(), i.label.c_str(),
+                        i.regenerates ? "" : "  (다시 만들어지지 않음)");
+        }
+        std::printf("total %s\n", formatBytes(total).c_str());
     } else if (cmd == "launch") {
         for (const auto& i : scanLaunchItems())
             std::printf("%-30s %-14s %-8s %-8s %s\n", i.displayName.c_str(), scopeName(i.scope), i.running ? "running" : "",
@@ -93,7 +101,7 @@ int main(int argc, char** argv) {
         std::printf("purgeable %s, snapshots %d, audio playing %d, mail indexes %zu\n", formatBytes(purgeableBytes()).c_str(),
                     localSnapshotCount(), isAudioPlaying(), mailEnvelopeIndexes().size());
     } else {
-        std::fprintf(stderr, "usage: broomservice-cli apps|leftovers|updates|memory|disk <path>\n");
+        std::fprintf(stderr, "usage: broomservice-cli apps|leftovers|updates|memory|disk <path>|clutter|devcaches|launch\n");
         return 1;
     }
     return 0;

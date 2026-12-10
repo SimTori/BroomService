@@ -506,6 +506,10 @@ ClutterReport scanClutter(const ClutterOptions& opt, ClutterProgress& progress) 
 
     progress.stage = 3;
     report.downloads = scanDownloads(progress);
+    if (progress.cancel.load()) return report;
+
+    progress.stage = 4;
+    report.devCaches = scanDevCaches(&progress.cancel);
     return report;
 }
 

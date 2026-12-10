@@ -24,6 +24,7 @@ add_library(broomservice_core STATIC
   src/core/Spotlight.cpp
   src/core/FileWalker.cpp
   src/core/ClutterScanner.cpp
+  src/core/DevCaches.cpp
   src/core/SystemItems.cpp
 )
 target_include_directories(broomservice_core PUBLIC src/core)

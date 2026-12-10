@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "DevCaches.hpp"
 #include "FileWalker.hpp"
 
 namespace broomservice {
@@ -49,16 +50,17 @@ struct ClutterReport {
     std::vector<FileGroup> similarImages;
     std::vector<LargeFile> largeFiles;
     std::vector<DownloadItem> downloads;
+    std::vector<DevCacheItem> devCaches;
     uint64_t filesScanned = 0;
 };
 
 struct ClutterProgress {
     std::atomic<uint64_t> filesSeen{0};
-    std::atomic<int> stage{0};  // 0 수집, 1 중복 비교, 2 이미지 비교, 3 다운로드
+    std::atomic<int> stage{0};  // 0 수집, 1 중복 비교, 2 이미지 비교, 3 다운로드, 4 개발 도구
     std::atomic<bool> cancel{false};
 };
 
-// 홈 폴더에서 중복 파일, 유사 이미지, 크고 오래된 파일, 다운로드 항목을 찾는다.
+// 홈 폴더에서 중복 파일, 유사 이미지, 크고 오래된 파일, 다운로드 항목, 개발 도구 캐시를 찾는다.
 // 중복·유사 이미지는 데스크탑/문서/다운로드/사진/동영상/음악 폴더만 본다.
 ClutterReport scanClutter(const ClutterOptions& options, ClutterProgress& progress);
 

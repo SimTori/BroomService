@@ -9,7 +9,7 @@ C++ 코어 엔진 + 네이티브 AppKit(Objective-C++) UI로 만든 macOS 정리
 | **앱 정리 → 앱** | `/Applications`, `~/Applications`의 앱을 스캔해 크기와 마지막 사용일(Spotlight)을 보여줍니다. "90일 이상 미사용" 같은 필터로 오래된 앱을 골라 **관련 설정·캐시 파일까지 함께** 휴지통으로 옮깁니다. |
 | **앱 정리 → 업데이트** | Homebrew cask, App Store(iTunes lookup), Sparkle 피드(`SUFeedURL`)로 최신 버전을 확인합니다. Homebrew는 터미널에서 `brew upgrade`, App Store는 스토어 페이지, Sparkle 앱은 앱을 실행해 업데이트합니다. |
 | **앱 정리 → 찌꺼기 파일** | `~/Library`의 Caches, Preferences, Containers, Application Support 등에서 **더 이상 설치되어 있지 않은 앱**의 번들 ID로 된 항목을 찾습니다. 같은 개발사 앱이 남아 있으면 "같은 개발사 앱 있음"으로 표시합니다. |
-| **정리함** | 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 스캔해 ① 내용이 완전히 같은 **중복 파일**(크기 → 앞/뒤 64KB 해시 → 전체 SHA-256, 통째로 복사된 폴더는 한 항목으로 묶음) ② dHash로 찾은 **비슷한 이미지**(연사·보정본·크기만 다른 사본) ③ **크고 오래된 파일**(50 MB 이상, 마지막 사용일 필터) ④ 내려받은 앱별 **다운로드**(quarantine 정보)를 보여 줍니다. |
+| **정리함** | 데스크탑·문서·다운로드·사진·동영상·음악 폴더를 스캔해 ① 내용이 완전히 같은 **중복 파일**(크기 → 앞/뒤 64KB 해시 → 전체 SHA-256, 통째로 복사된 폴더는 한 항목으로 묶음) ② dHash로 찾은 **비슷한 이미지**(연사·보정본·크기만 다른 사본) ③ **크고 오래된 파일**(50 MB 이상, 마지막 사용일 필터) ④ 내려받은 앱별 **다운로드**(quarantine 정보) ⑤ **개발 도구** 캐시(Xcode DerivedData·기기 지원 파일·보관함, 시뮬레이터, Homebrew·npm·Yarn·pnpm·pip·uv·Gradle·Maven·CocoaPods·Cargo·Go, JetBrains·Unity·VS Code·Cursor)를 도구별로 보여 줍니다. 지우면 다시 만들어지는지도 표시합니다. |
 | **디스크 용량** | 홈 폴더 / 시작 디스크 전체 / 임의 폴더를 멀티스레드(`getattrlistbulk`)로 스캔하고 squarified 트리맵으로 시각화합니다. 칸을 누르면 폴더 안으로 들어가고, 오른쪽 클릭으로 Finder에서 보기·휴지통 이동이 가능합니다. |
 | **성능** | **유지보수 작업**: 정리 가능한 공간(로컬 스냅숏) 비우기, DNS 캐시, Mail 색인 압축, Spotlight 재색인, Launch Services 재구축, 글꼴 캐시, purge — 관리자 작업은 암호 한 번으로 함께 실행. **로그인 항목**: System Events로 읽고 제거. **백그라운드 항목**: LaunchAgents/Daemons를 `launchctl disable`로 끄기·다시 켜기 (앱 번들 내장 항목은 시스템 설정에서 관리). |
 | **메모리** | 활동 모니터와 같은 기준(앱 메모리·와이어드·압축·캐시)의 실시간 사용량, 메모리 압박, 스왑, 2분 추이 그래프, 메모리 상위 프로세스를 보여줍니다. "메모리 최적화"는 관리자 인증 후 `purge`로 비활성 메모리·디스크 캐시를 비웁니다. |
@@ -32,7 +32,7 @@ C++ 코어 엔진 + 네이티브 AppKit(Objective-C++) UI로 만든 macOS 정리
 터미널용 엔진 확인 도구도 함께 빌드됩니다:
 
 ```bash
-build/broomservice-cli apps | leftovers | updates | memory | disk <경로> | clutter | launch
+build/broomservice-cli apps | leftovers | updates | memory | disk <경로> | clutter | devcaches | launch
 ```
 
 ## 권한
